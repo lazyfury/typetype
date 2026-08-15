@@ -11,21 +11,48 @@ export function splitWords(en) {
   return ranges
 }
 
-/** 字符状态：ok 正确 / err 错误 / pend 未输入 */
+/** 用户已输入的部分词列表（按空白拆分，去掉尾部未完成词的空格） */
+function typedWords(typed) {
+  return typed.trimEnd().split(/\s+/).filter(Boolean)
+}
+
+/**
+ * 字符状态：ok 正确 / err 错误 / pend 未输入
+ * 按「词内对齐」判定：每个目标词与其对应的用户输入词逐字符比较。
+ * 这样打错一个字符后不会整句错位飘红，后续打对的词仍显示绿色。
+ */
 export function charStatus(typed, target, i) {
   if (i >= typed.length) return 'pend'
+  const ranges = splitWords(target)
+  const r = ranges.find(x => x.end > i)          // 覆盖下标 i 的目标词（间隙归下一个词）
+  const idx = r ? ranges.indexOf(r) : -1
+  const uw = idx >= 0 ? typedWords(typed)[idx] : undefined
+  if (r && uw !== undefined) {
+    const off = i - r.start
+    if (off >= 0 && off < uw.length) {
+      return uw[off] === target[i] ? 'ok' : 'err'
+    }
+  }
+  // 词数错位 / 词间隙 / 越界时退化为直接下标比较
   return typed[i] === target[i] ? 'ok' : 'err'
 }
 
-/** 词状态：pending 未开始 / typing 输入中 / ok 正确 / err 错误 */
+/**
+ * 词状态：pending 未开始 / typing 输入中 / ok 正确 / err 错误
+ * 按「用户第 n 个完整词 vs 目标第 n 个词」判定，与用户的直觉一致。
+ */
 export function wordStatus(typed, target, r) {
-  if (typed.length <= r.start) return 'pending'
-  if (typed.length <= r.end) return 'typing'
-  let ok = true
-  for (let i = r.start; i < r.end; i++) {
-    if (charStatus(typed, target, i) !== 'ok') { ok = false; break }
+  const ranges = splitWords(target)
+  const idx = ranges.findIndex(x => x.start === r.start)
+  const tw = ranges[idx].word
+  const uw = typedWords(typed)[idx]
+  if (uw === undefined) {
+    // 这个词用户还没开始（可能前一个词多打了字符越界到这里）
+    return typed.length > r.start ? 'typing' : 'pending'
   }
-  return ok ? 'ok' : 'err'
+  if (typed.length < r.end) return 'typing'       // 仍在输入这个词
+  // 去掉用户词尾部标点（如句尾逗号）后与目标词比较
+  return uw.replace(/[^\w'-]+$/g, '') === tw ? 'ok' : 'err'
 }
 
 /** 当前词下标（正在输入或即将输入） */
@@ -34,6 +61,15 @@ export function currentWordIndex(typed, wordRanges) {
     if (typed.length <= wordRanges[i].end) return i
   }
   return wordRanges.length - 1
+}
+
+/** 对齐后的匹配字符数（用于正确率统计，与界面着色一致） */
+export function matchingCharCount(typed, target) {
+  let ok = 0
+  for (let i = 0; i < typed.length; i++) {
+    if (charStatus(typed, target, i) === 'ok') ok++
+  }
+  return ok
 }
 
 /** 浏览器语音朗读 */

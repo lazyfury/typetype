@@ -1,16 +1,26 @@
 <template>
-  <div class="panel dict-panel">
-    <span class="cur-tag">当前词</span>
-    <h3>📖 单词词典</h3>
-    <div class="dict-word">{{ word }}</div>
-    <div class="dict-ipa">{{ ipa ? '/' + ipa + '/' : '' }}</div>
-    <div class="dict-row">
-      <button class="mini-btn" @click="$emit('speak')">🔊 发音</button>
-      <span class="dict-pos">{{ entry ? entry.pos : '' }}</span>
+  <div class="panel dict">
+    <div class="dict-head">
+      <PhBookOpenText :size="15" weight="bold" />
+      <h3 class="panel-title">词典</h3>
+      <span class="cur-tag">当前词</span>
     </div>
-    <div class="dict-zh">{{ entry ? entry.zh : '（暂无释义）' }}</div>
-    <div class="dict-example">
-      <h4>原文例句</h4>
+
+    <div class="dict-word" :class="{ long: word.length > 11 }">{{ word }}</div>
+    <div class="dict-ipa">{{ ipa ? '/' + ipa + '/' : '\u00A0' }}</div>
+
+    <div class="dict-row">
+      <button class="icon-btn sm" title="播放单词发音" aria-label="播放单词发音" @click="$emit('speak')">
+        <PhSpeakerSimpleHigh :size="15" weight="bold" />
+      </button>
+      <span v-if="entry" class="pos">{{ entry.pos }}</span>
+      <span v-else class="pos empty">—</span>
+    </div>
+
+    <div class="dict-zh">{{ entry ? entry.zh : '输入单词时自动匹配释义' }}</div>
+
+    <div v-if="entry" class="dict-example">
+      <div class="ex-label">原文例句</div>
       <div class="dict-sent" v-html="exampleHtml"></div>
     </div>
   </div>
@@ -18,6 +28,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { PhBookOpenText, PhSpeakerSimpleHigh } from '@phosphor-icons/vue'
 import { esc } from '../utils'
 
 const props = defineProps({
@@ -36,25 +47,67 @@ const exampleHtml = computed(
 </script>
 
 <style scoped>
-.dict-panel { position: relative; }
+.dict { padding: 16px 18px; }
+
+.dict-head { display: flex; align-items: center; gap: 7px; color: var(--muted); margin-bottom: 14px; }
+.dict-head .panel-title { margin-bottom: 0; }
 .cur-tag {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-size: 11px;
-  color: var(--accent-dark);
-  background: #eaf3fa;
-  border: 1px solid #cde5f5;
+  margin-left: auto;
+  font-size: 10.5px;
+  font-family: var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
 }
-.dict-word { font-size: 30px; font-weight: 700; color: var(--accent-dark); word-break: break-all; }
-.dict-ipa { font-family: var(--mono); font-size: 15px; color: var(--muted); margin: 4px 0 12px; }
-.dict-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.dict-pos { background: #eaf3fa; color: var(--accent-dark); border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
-.dict-zh { font-size: 15px; line-height: 1.65; margin-bottom: 14px; padding-top: 10px; border-top: 1px dashed var(--border); }
-.dict-example h4 { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-.dict-sent { font-size: 13px; line-height: 1.7; color: #33475b; }
-.dict-sent b { color: var(--accent-dark); background: #eaf3fa; border-radius: 4px; padding: 0 3px; }
+
+.dict-word {
+  font-family: var(--mono);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--text);
+  word-break: break-all;
+}
+.dict-word.long { font-size: 22px; line-height: 1.3; }
+.dict-ipa {
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--muted);
+  margin: 6px 0 14px;
+  min-height: 18px;
+}
+.dict-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pos {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 2px 9px;
+}
+.pos.empty { color: var(--muted); background: var(--bg-inset); }
+
+.dict-zh {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text-2);
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  min-height: 42px;
+}
+
+.dict-example { margin-top: 12px; }
+.ex-label { font-size: 11px; color: var(--muted); letter-spacing: .05em; margin-bottom: 6px; }
+.dict-sent { font-size: 13px; line-height: 1.8; color: var(--text-2); }
+.dict-sent b {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 600;
+}
 .dict-sent .dict-sen { color: var(--muted); font-style: italic; }
 </style>

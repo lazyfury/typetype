@@ -1,15 +1,41 @@
 <template>
   <div>
     <header class="topbar">
-      <h1>🎮 TypeType · Godot 文档跟打练习 <span class="badge">5 段 · 20 句</span></h1>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">TT</span>
+        <h1>TypeType</h1>
+        <span v-if="contentBadge" class="badge">{{ contentBadge }}</span>
+      </div>
+
       <div class="toolbar">
-        <div class="seg">
+        <div class="seg" aria-label="练习模式">
           <button :class="{ active: mode === 'sentence' }" @click="setMode('sentence')">逐句</button>
           <button :class="{ active: mode === 'continuous' }" @click="setMode('continuous')">连打</button>
         </div>
-        <label><input type="checkbox" v-model="showZh"> 语义提示</label>
-        <label><input type="checkbox" v-model="showIpa"> 音标</label>
-        <button class="btn" @click="resetSentence">↺ 重打本句</button>
+
+        <label class="pill" :class="{ on: showZh }">
+          <input type="checkbox" v-model="showZh" />
+          <span>语义</span>
+        </label>
+        <label class="pill" :class="{ on: showIpa }">
+          <input type="checkbox" v-model="showIpa" />
+          <span>音标</span>
+        </label>
+
+        <button
+          class="icon-btn"
+          :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+          :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+          @click="toggleTheme"
+        >
+          <PhSun v-if="isDark" :size="16" weight="regular" />
+          <PhMoonStars v-else :size="16" weight="regular" />
+        </button>
+
+        <button class="btn" @click="resetSentence">
+          <PhArrowsClockwise :size="13" weight="bold" />
+          <span>重打本句</span>
+        </button>
       </div>
     </header>
 
@@ -18,7 +44,7 @@
         <ParagraphList :paragraphs="paragraphs" :current-idx="paraIdx" @select="selectPara" />
 
         <div class="panel">
-          <h3>实时统计</h3>
+          <h3 class="panel-title">实时统计</h3>
           <div class="stat"><span>用时</span><b>{{ timeText }}</b></div>
           <div class="stat"><span>WPM</span><b>{{ wpmText }}</b></div>
           <div class="stat"><span>字符正确率</span><b>{{ accText }}</b></div>
@@ -26,12 +52,14 @@
         </div>
 
         <div class="panel help">
-          <b>操作说明</b><br>
-          • 点击上方英文单词可发音<br>
-          • 直接敲键盘开始跟打<br>
-          • 打错不阻塞，Backspace 回退<br>
-          • 逐句：句末按 Enter 继续<br>
-          • 段末自动「整段验证」
+          <h3 class="panel-title">操作</h3>
+          <ul>
+            <li>直接敲键盘开始跟打</li>
+            <li>打错不阻塞，<kbd>Backspace</kbd> 回退</li>
+            <li>逐句：句末按 <kbd>Enter</kbd> 继续</li>
+            <li>点击英文单词可发音</li>
+            <li>段末自动「整段验证」</li>
+          </ul>
         </div>
       </aside>
 
@@ -43,12 +71,18 @@
           <span class="lbl">{{ progressLabel }}</span>
         </div>
 
-        <div v-if="loading" class="panel" style="text-align:center;color:var(--muted);padding:40px">
-          正在加载数据…
+        <div v-if="loading" class="panel skeleton">
+          <div class="sk sk-line" style="width: 28%"></div>
+          <div class="sk sk-block"></div>
+          <div class="sk sk-line" style="width: 92%"></div>
+          <div class="sk sk-line" style="width: 58%"></div>
         </div>
-        <div v-else-if="error" class="panel" style="text-align:center;color:var(--err);padding:40px">
-          ⚠️ {{ error }}<br>
-          <span style="font-size:12px">请确认后端已启动：cd backend && ./venv/bin/python manage.py runserver</span>
+
+        <div v-else-if="error" class="panel error-state">
+          <PhWarningCircle :size="30" weight="bold" />
+          <p>{{ error }}</p>
+          <p class="hint">请确认后端已启动：cd backend &amp;&amp; ./venv/bin/python manage.py runserver</p>
+          <button class="btn" @click="loadData">重新加载</button>
         </div>
 
         <template v-else>
@@ -91,9 +125,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle } from '@phosphor-icons/vue'
 import { fetchParagraphs, fetchLexemes } from './api'
-import { splitWords, wordStatus, currentWordIndex, speak } from './utils'
+import { splitWords, wordStatus, currentWordIndex, matchingCharCount, speak } from './utils'
 import ParagraphList from './components/ParagraphList.vue'
 import SentenceCard from './components/SentenceCard.vue'
 import DictPanel from './components/DictPanel.vue'
@@ -122,12 +157,38 @@ const startTime = ref(null)
 const now = ref(0)
 let timerId = null
 
+/* ---------- 主题 ---------- */
+function initialTheme() {
+  try {
+    const stored = localStorage.getItem('tt-theme')
+    if (stored === 'dark' || stored === 'light') return stored
+  } catch (e) { /* ignore */ }
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+const theme = ref(initialTheme())
+const isDark = computed(() => theme.value === 'dark')
+watch(theme, applyTheme, { immediate: true })
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t
+  try { localStorage.setItem('tt-theme', t) } catch (e) { /* ignore */ }
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#0d1117' : '#f2f4f7')
+}
+function toggleTheme() { theme.value = isDark.value ? 'light' : 'dark' }
+
 /* ---------- computed ---------- */
 const currentPara = computed(() => paragraphs.value[paraIdx.value] || { sentences: [] })
 const currentSent = computed(() => currentPara.value.sentences[sentIdx.value] || {})
 const target = computed(() => currentSent.value.text || '')
 const wordRanges = computed(() => splitWords(target.value))
 const isLast = computed(() => sentIdx.value === currentPara.value.sentences.length - 1)
+
+const contentBadge = computed(() => {
+  const n = paragraphs.value.length
+  if (!n) return ''
+  const s = paragraphs.value.reduce((a, p) => a + p.sentences.length, 0)
+  return `${n} 段 · ${s} 句`
+})
 
 const progressPct = computed(() => {
   const para = currentPara.value
@@ -145,14 +206,13 @@ const progressLabel = computed(() =>
 const elapsed = computed(() => (startTime.value ? (now.value - startTime.value) / 1000 : 0))
 const timeText = computed(() => elapsed.value.toFixed(1) + 's')
 const wpmText = computed(() => {
-  if (!elapsed.value) return '–'
+  if (elapsed.value < 3) return '–'
   const done = wordRanges.value.filter(r => ['ok', 'err'].includes(wordStatus(typed.value, target.value, r))).length
   return String(Math.round(done / (elapsed.value / 60)))
 })
 const accText = computed(() => {
   if (!typed.value.length) return '–'
-  let ok = 0
-  for (let i = 0; i < typed.value.length; i++) if (typed.value[i] === target.value[i]) ok++
+  const ok = matchingCharCount(typed.value, target.value)
   return Math.round(ok / typed.value.length * 100) + '%'
 })
 const doneWordsText = computed(() => {
@@ -201,14 +261,18 @@ function finishSentence() {
     paraStats.value = { charOk: 0, charTot: 0, wordOk: 0, wordTot: 0, perSentence: [], wrongList: [] }
   }
   const st = paraStats.value
-  let ok = 0, tot = 0, wOk = 0
+  let wOk = 0
   const bad = []
   for (const r of wordRanges.value) {
     const ws = wordStatus(typed.value, target.value, r)
     if (ws === 'ok') wOk++
-    else if (ws === 'err') bad.push({ word: r.word, got: typed.value.slice(r.start, r.end) })
+    else if (ws !== 'pending') {   // 句末不存在未开始的词，其余一律计入错误
+      const uw = typed.value.trimEnd().split(/\s+/).filter(Boolean)[wordRanges.value.indexOf(r)]
+      bad.push({ word: r.word, got: uw !== undefined ? uw : '' })
+    }
   }
-  for (let i = 0; i < typed.value.length; i++) { tot++; if (typed.value[i] === target.value[i]) ok++ }
+  const tot = typed.value.length
+  const ok = matchingCharCount(typed.value, target.value)
   st.charOk += ok; st.charTot += tot
   st.wordOk += wOk; st.wordTot += wordRanges.value.length
   st.perSentence.push({ n: sentIdx.value + 1, words: wordRanges.value.length, ok: wOk, err: wordRanges.value.length - wOk })
@@ -229,11 +293,13 @@ function nextSentence() {
   if (paraDone.value) return
   sentIdx.value++
   typed.value = ''
+  sentenceDone.value = false
   sentenceResult.value = null
 }
 
 function resetSentence() {
   typed.value = ''
+  sentenceDone.value = false
   paraDone.value = false
   waitEnter.value = null
   sentenceResult.value = null
@@ -243,6 +309,7 @@ function resetSentence() {
 function resetPara() {
   sentIdx.value = 0
   typed.value = ''
+  sentenceDone.value = false
   paraStats.value = null
   sentenceResult.value = null
   paraDone.value = false
@@ -302,7 +369,9 @@ function onKeydown(e) {
 }
 
 /* ---------- 生命周期 ---------- */
-onMounted(async () => {
+async function loadData() {
+  loading.value = true
+  error.value = ''
   try {
     const [ps, d] = await Promise.all([fetchParagraphs(), fetchLexemes()])
     paragraphs.value = ps
@@ -312,6 +381,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+onMounted(async () => {
+  await loadData()
   window.addEventListener('keydown', onKeydown)
   if ('speechSynthesis' in window) {
     speechSynthesis.getVoices()
@@ -324,17 +397,3 @@ onBeforeUnmount(() => {
   if (timerId) clearInterval(timerId)
 })
 </script>
-
-<style scoped>
-.progress-wrap { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
-.progress-bar { flex: 1; height: 8px; background: #e4eaf0; border-radius: 999px; overflow: hidden; }
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--accent), #6cb4e0);
-  transition: width .15s;
-  border-radius: 999px;
-}
-.progress-wrap .lbl { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.help { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
-</style>
