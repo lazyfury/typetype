@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Paragraph, Sentence, WordIpa, Lexeme
+from .models import Course, Article, Paragraph, Sentence, WordIpa, Lexeme
 
 
 class SentenceInline(admin.TabularInline):
@@ -14,9 +14,37 @@ class WordIpaInline(admin.TabularInline):
     fields = ("word", "ipa")
 
 
+class ParagraphInline(admin.TabularInline):
+    model = Paragraph
+    extra = 0
+    fields = ("sort_order", "title")
+
+
+class ArticleInline(admin.TabularInline):
+    model = Article
+    extra = 0
+    fields = ("sort_order", "title")
+
+
+@admin.register(Course)
+class CourseAdmin(admin.ModelAdmin):
+    list_display = ("sort_order", "title")
+    ordering = ("sort_order",)
+    inlines = [ArticleInline]
+
+
+@admin.register(Article)
+class ArticleAdmin(admin.ModelAdmin):
+    list_display = ("sort_order", "title", "course")
+    list_filter = ("course",)
+    ordering = ("course__sort_order", "sort_order")
+    inlines = [ParagraphInline]
+
+
 @admin.register(Paragraph)
 class ParagraphAdmin(admin.ModelAdmin):
-    list_display = ("sort_order", "title")
+    list_display = ("sort_order", "title", "article")
+    list_filter = ("article",)
     ordering = ("sort_order",)
     inlines = [SentenceInline]
 

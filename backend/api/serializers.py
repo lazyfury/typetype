@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Paragraph, Sentence, WordIpa, Lexeme
+from .models import Course, Article, Paragraph, Sentence, WordIpa, Lexeme
 
 
 class WordIpaSerializer(serializers.ModelSerializer):
@@ -22,6 +22,22 @@ class ParagraphSerializer(serializers.ModelSerializer):
     class Meta:
         model = Paragraph
         fields = ["id", "title", "sort_order", "sentences"]
+
+
+class ArticleSerializer(serializers.ModelSerializer):
+    paragraphs = ParagraphSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Article
+        fields = ["id", "title", "description", "sort_order", "paragraphs"]
+
+
+class CourseSerializer(serializers.ModelSerializer):
+    articles = ArticleSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Course
+        fields = ["id", "title", "description", "sort_order", "articles"]
 
 
 class LexemeSerializer(serializers.ModelSerializer):

@@ -1,8 +1,14 @@
 from rest_framework import generics
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Paragraph, Lexeme
-from .serializers import ParagraphSerializer, LexemeSerializer
+from .models import Course, Paragraph, Lexeme
+from .serializers import CourseSerializer, ParagraphSerializer, LexemeSerializer
+
+
+class CourseList(generics.ListAPIView):
+    """全部课程（嵌套 课程 > 文章 > 段落 > 句子 > 音标）"""
+    queryset = Course.objects.all()
+    serializer_class = CourseSerializer
 
 
 class ParagraphList(generics.ListAPIView):

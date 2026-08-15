@@ -7,6 +7,14 @@
         <span v-if="contentBadge" class="badge">{{ contentBadge }}</span>
       </div>
 
+      <CourseNav
+        :courses="courses"
+        :course-idx="courseIdx"
+        :article-idx="articleIdx"
+        @select-course="selectCourse"
+        @select-article="selectArticle"
+      />
+
       <div class="toolbar">
         <div class="seg" role="group" aria-label="练习模式">
           <button :class="{ active: mode === 'sentence' }" :aria-pressed="mode === 'sentence'" @click="setMode('sentence')">逐句</button>
@@ -93,8 +101,8 @@
         </div>
 
         <template v-else>
+        <template v-if="!showSummaryFlag">
           <SentenceCard
-            v-if="!showSummaryFlag"
             :sent="currentSent"
             :target="target"
             :typed="typed"
@@ -112,7 +120,13 @@
             @speak-slow="speakSentenceSlow"
             @speak-word="w => speak(w)"
           />
-          <SummaryPanel v-else :stats="summaryStats" @retry="resetPara" />
+          <RemainingSentences
+            :sentences="currentPara.sentences"
+            :sent-idx="sentIdx"
+            :show-zh="showZh"
+          />
+        </template>
+        <SummaryPanel v-else :stats="summaryStats" @retry="resetPara" />
         </template>
       </section>
 
@@ -142,20 +156,24 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle, PhCheckCircle, PhXCircle } from '@phosphor-icons/vue'
-import { fetchParagraphs, fetchLexemes } from './api'
+import { fetchCourses, fetchLexemes } from './api'
 import { splitWords, wordStatus, currentWordIndex, matchingCharCount, speak } from './utils'
+import CourseNav from './components/CourseNav.vue'
 import ParagraphList from './components/ParagraphList.vue'
 import SentenceCard from './components/SentenceCard.vue'
+import RemainingSentences from './components/RemainingSentences.vue'
 import DictPanel from './components/DictPanel.vue'
 import SummaryPanel from './components/SummaryPanel.vue'
 
 /* ---------- 数据 ---------- */
-const paragraphs = ref([])
+const courses = ref([])
 const dict = ref({})            // word(lower) -> {word,pos,zh}
 const loading = ref(true)
 const error = ref('')
 
 /* ---------- 会话状态 ---------- */
+const courseIdx = ref(0)
+const articleIdx = ref(0)
 const paraIdx = ref(0)
 const sentIdx = ref(0)
 const mode = ref('sentence')    // sentence | continuous
@@ -200,6 +218,9 @@ function toggleTheme() {
 }
 
 /* ---------- computed ---------- */
+const currentCourse = computed(() => courses.value[courseIdx.value] || { articles: [] })
+const currentArticle = computed(() => currentCourse.value.articles[articleIdx.value] || { paragraphs: [] })
+const paragraphs = computed(() => currentArticle.value.paragraphs || [])
 const currentPara = computed(() => paragraphs.value[paraIdx.value] || { sentences: [] })
 const currentSent = computed(() => currentPara.value.sentences[sentIdx.value] || {})
 const target = computed(() => currentSent.value.text || '')
@@ -207,10 +228,16 @@ const wordRanges = computed(() => splitWords(target.value))
 const isLast = computed(() => sentIdx.value === currentPara.value.sentences.length - 1)
 
 const contentBadge = computed(() => {
-  const n = paragraphs.value.length
-  if (!n) return ''
-  const s = paragraphs.value.reduce((a, p) => a + p.sentences.length, 0)
-  return `${n} 段 · ${s} 句`
+  const c = courses.value.length
+  if (!c) return ''
+  let articles = 0, paras = 0, sents = 0
+  for (const course of courses.value) {
+    for (const a of course.articles || []) {
+      articles++
+      for (const p of a.paragraphs || []) { paras++; sents += p.sentences.length }
+    }
+  }
+  return `${c} 课程 · ${articles} 文章 · ${paras} 段 · ${sents} 句`
 })
 
 const progressPct = computed(() => {
@@ -388,6 +415,21 @@ function selectPara(i) {
   resetPara()
 }
 
+function selectCourse(i) {
+  if (i === courseIdx.value) return
+  courseIdx.value = i
+  articleIdx.value = 0
+  paraIdx.value = 0
+  resetPara()
+}
+
+function selectArticle(i) {
+  if (i === articleIdx.value) return
+  articleIdx.value = i
+  paraIdx.value = 0
+  resetPara()
+}
+
 function setMode(m) {
   mode.value = m
   resetSentence()
@@ -445,8 +487,8 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const [ps, d] = await Promise.all([fetchParagraphs(loadAbort.signal), fetchLexemes(loadAbort.signal)])
-    paragraphs.value = ps
+    const [cs, d] = await Promise.all([fetchCourses(loadAbort.signal), fetchLexemes(loadAbort.signal)])
+    courses.value = cs
     dict.value = d
   } catch (e) {
     if (e.name !== 'AbortError') error.value = String(e.message || e)

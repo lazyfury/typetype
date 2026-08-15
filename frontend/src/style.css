@@ -303,7 +303,13 @@ kbd {
   top: 76px;
   align-self: flex-start;
 }
-.col-main { flex: 1; min-width: 0; }
+.col-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .col-right {
   width: 292px;
   flex-shrink: 0;
@@ -336,7 +342,7 @@ kbd {
 
 /* ---------- progress ---------- */
 
-.progress-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.progress-wrap { display: flex; align-items: center; gap: 12px; }
 .progress-bar {
   flex: 1;
   height: 6px;

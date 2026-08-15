@@ -1,8 +1,36 @@
 from django.db import models
 
 
+class Course(models.Model):
+    """课程：跟打练习的顶层容器"""
+    title = models.CharField("标题", max_length=200)
+    description = models.TextField("描述", blank=True)
+    sort_order = models.PositiveIntegerField("排序", default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"#{self.sort_order} {self.title}"
+
+
+class Article(models.Model):
+    """文章：课程下的分组单元"""
+    course = models.ForeignKey(Course, related_name="articles", on_delete=models.CASCADE)
+    title = models.CharField("标题", max_length=200)
+    description = models.TextField("描述", blank=True)
+    sort_order = models.PositiveIntegerField("排序", default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.course} · {self.title}"
+
+
 class Paragraph(models.Model):
-    """自然段：跟打练习的一级单位"""
+    """自然段：文章内的跟打单位"""
+    article = models.ForeignKey(Article, related_name="paragraphs", on_delete=models.CASCADE)
     title = models.CharField("标题", max_length=200)
     sort_order = models.PositiveIntegerField("排序", default=0)
 
