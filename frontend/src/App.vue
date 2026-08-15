@@ -1,51 +1,111 @@
 <template>
-  <div>
+  <div :class="{ zen: zenMode }">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">TT</span>
         <h1>TypeType</h1>
-        <span v-if="contentBadge" class="badge">{{ contentBadge }}</span>
       </div>
 
       <CourseNav
         :courses="courses"
         :course-idx="courseIdx"
         :article-idx="articleIdx"
+        :me="user"
         @select-course="selectCourse"
         @select-article="selectArticle"
       />
 
-      <div class="toolbar">
+      <div class="header-center">
         <div class="seg" role="group" aria-label="练习模式">
           <button :class="{ active: mode === 'sentence' }" :aria-pressed="mode === 'sentence'" @click="setMode('sentence')">逐句</button>
           <button :class="{ active: mode === 'continuous' }" :aria-pressed="mode === 'continuous'" @click="setMode('continuous')">连打</button>
         </div>
+      </div>
 
-        <label class="pill" :class="{ on: showZh }">
-          <input type="checkbox" v-model="showZh" />
-          <span>语义</span>
-        </label>
-        <label class="pill" :class="{ on: showIpa }">
-          <input type="checkbox" v-model="showIpa" />
-          <span>音标</span>
-        </label>
+      <div class="toolbar">
+        <button class="btn" @click="resetSentence">
+          <PhArrowsClockwise :size="13" weight="bold" />
+          <span>重打本句</span>
+        </button>
 
         <button
           class="icon-btn"
-          :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
-          :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+          :class="{ active: zenMode }"
+          :aria-pressed="zenMode"
+          :aria-label="zenMode ? '退出禅模式' : '禅模式：仅保留输入框'"
+          :title="zenMode ? '退出禅模式（Esc）' : '禅模式：专注跟打'"
+          @click="toggleZen"
+        >
+          <PhFlowerLotus :size="16" weight="regular" />
+        </button>
+
+        <button
+          class="btn"
+          title="从长文生成课程（需登录）"
+          @click="user ? (showGenerate = true) : (showAuth = true)"
+        >
+          <PhMagicWand :size="13" weight="bold" />
+          <span>生成课程</span>
+        </button>
+
+        <span class="tool-spacer" aria-hidden="true"></span>
+
+        <button
+          class="icon-btn"
+          title="排行榜"
+          aria-label="排行榜"
+          @click="showLeaderboard = true"
+        >
+          <PhTrophy :size="16" weight="regular" />
+        </button>
+
+        <button
+          class="icon-btn"
+          :aria-label="isDark ? '切换到浅色模式' : '切换到夜间模式'"
+          :title="isDark ? '切换到浅色模式' : '切换到夜间模式'"
           @click="toggleTheme"
         >
           <PhSun v-if="isDark" :size="16" weight="regular" />
           <PhMoonStars v-else :size="16" weight="regular" />
         </button>
 
-        <button class="btn" @click="resetSentence">
-          <PhArrowsClockwise :size="13" weight="bold" />
-          <span>重打本句</span>
+        <SettingsMenu
+          :show-zh="showZh"
+          :show-ipa="showIpa"
+          :auto-speak="autoSpeak"
+          @toggle-zh="showZh = !showZh"
+          @toggle-ipa="showIpa = !showIpa"
+          @toggle-speak="autoSpeak = !autoSpeak"
+        />
+
+        <span class="tool-divider" aria-hidden="true"></span>
+
+        <template v-if="user">
+          <button class="user-chip" :title="'登录为 ' + user.username" @click="showProfile = true">
+            <PhUserCircle :size="13" weight="bold" />
+            <span class="uname">{{ user.username }}</span>
+          </button>
+          <button class="icon-btn" title="退出登录" aria-label="退出登录" @click="logout">
+            <PhSignOut :size="16" weight="regular" />
+          </button>
+        </template>
+        <button v-else class="btn" title="登录/注册：统计跟打成绩并参与排行榜" @click="showAuth = true">
+          <PhUserCircle :size="13" weight="bold" />
+          <span>登录/注册</span>
         </button>
       </div>
     </header>
+
+    <div class="crumbbar" aria-label="当前位置与内容统计">
+      <nav class="crumbs">
+        <span class="crumb cur" :title="currentCourse.title">{{ currentCourse.title }}</span>
+        <PhCaretRight :size="11" weight="bold" class="crumb-arrow" />
+        <span class="crumb" :title="currentArticle.title">{{ currentArticle.title }}</span>
+        <PhCaretRight :size="11" weight="bold" class="crumb-arrow" />
+        <span class="crumb" :title="currentPara.title">{{ currentPara.title }}</span>
+      </nav>
+      <span v-if="contentBadge" class="crumb-stats">{{ contentBadge }}</span>
+    </div>
 
     <main class="layout">
       <aside class="col-left">
@@ -65,7 +125,10 @@
             <li>直接敲键盘开始跟打</li>
             <li>打错不阻塞，<kbd>Backspace</kbd> 回退</li>
             <li>逐句：句末按 <kbd>Enter</kbd> 继续</li>
+            <li><kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 切换上一句/下一句</li>
+            <li>打完整词自动发音（工具栏「读音」可关）</li>
             <li>点击英文单词可发音</li>
+            <li>禅模式：仅保留输入框，<kbd>Esc</kbd> 退出</li>
             <li>段末自动「整段验证」</li>
           </ul>
         </div>
@@ -116,6 +179,9 @@
             :sentence-result="sentenceResult"
             :is-last="isLast"
             :para-done="paraDone"
+            :zen="zenMode"
+            @prev-sent="gotoPrev"
+            @next-sent="gotoNext"
             @speak-sent="speakSentence"
             @speak-slow="speakSentenceSlow"
             @speak-word="w => speak(w)"
@@ -150,13 +216,30 @@
         <span>本句正确 {{ toast.ok }}/{{ toast.words }} 词</span>
       </div>
     </transition>
+
+    <transition name="zen-hint">
+      <div v-if="zenHintOn" class="zen-hint" aria-hidden="true">按 Esc 退出禅模式</div>
+    </transition>
+
+    <GenerateModal
+      v-if="showGenerate"
+      @close="showGenerate = false"
+      @created="onCourseCreated"
+      @open="openCourse"
+    />
+
+    <AuthModal v-if="showAuth" @close="showAuth = false" @authed="onAuthed" />
+
+    <LeaderboardModal v-if="showLeaderboard" @close="showLeaderboard = false" />
+
+    <UserModal v-if="showProfile" @close="showProfile = false" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle, PhCheckCircle, PhXCircle } from '@phosphor-icons/vue'
-import { fetchCourses, fetchLexemes } from './api'
+import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle, PhCheckCircle, PhXCircle, PhFlowerLotus, PhMagicWand, PhTrophy, PhSignOut, PhCaretRight } from '@phosphor-icons/vue'
+import { fetchCourses, fetchLexemes, apiLogout, fetchMe, postStats, getToken, getStoredUser, setToken, setStoredUser } from './api'
 import { splitWords, wordStatus, currentWordIndex, matchingCharCount, speak } from './utils'
 import CourseNav from './components/CourseNav.vue'
 import ParagraphList from './components/ParagraphList.vue'
@@ -164,12 +247,24 @@ import SentenceCard from './components/SentenceCard.vue'
 import RemainingSentences from './components/RemainingSentences.vue'
 import DictPanel from './components/DictPanel.vue'
 import SummaryPanel from './components/SummaryPanel.vue'
+import GenerateModal from './components/GenerateModal.vue'
+import SettingsMenu from './components/SettingsMenu.vue'
+import UserModal from './components/UserModal.vue'
+import AuthModal from './components/AuthModal.vue'
+import LeaderboardModal from './components/LeaderboardModal.vue'
 
 /* ---------- 数据 ---------- */
 const courses = ref([])
 const dict = ref({})            // word(lower) -> {word,pos,zh}
 const loading = ref(true)
 const error = ref('')
+const showGenerate = ref(false)
+const user = ref(getStoredUser())      // {id, username} | null
+const showAuth = ref(false)
+const showLeaderboard = ref(false)
+const showProfile = ref(false)
+let sentStart = Date.now()              // 当前句开始时刻（用于单句时长统计）
+let sentDeleted = 0                       // 当前句 Backspace 删除的字符数
 
 /* ---------- 会话状态 ---------- */
 const courseIdx = ref(0)
@@ -179,6 +274,10 @@ const sentIdx = ref(0)
 const mode = ref('sentence')    // sentence | continuous
 const showZh = ref(true)
 const showIpa = ref(true)
+const autoSpeak = ref(true)   // 打完整词自动发音
+const zenMode = ref(false)
+const zenHintOn = ref(false)
+let zenHintTimer = null
 const typed = ref('')
 const sentenceDone = ref(false)
 const paraDone = ref(false)
@@ -215,6 +314,20 @@ function applyTheme(t) {
 function toggleTheme() {
   theme.value = isDark.value ? 'light' : 'dark'
   focusTrack()   // 移焦回跟打轨道，避免焦点留在按钮上导致后续打字被拦截
+}
+
+/** 禅模式：只保留输入框居中，Esc 退出 */
+function toggleZen() {
+  zenMode.value = !zenMode.value
+  if (zenMode.value) {
+    zenHintOn.value = true
+    clearTimeout(zenHintTimer)
+    zenHintTimer = setTimeout(() => (zenHintOn.value = false), 2600)
+  } else {
+    zenHintOn.value = false
+    clearTimeout(zenHintTimer)
+  }
+  focusTrack()
 }
 
 /* ---------- computed ---------- */
@@ -270,6 +383,21 @@ const doneWordsText = computed(() => {
   return `${done} / ${wordRanges.value.length}`
 })
 
+/* ---------- 打完整词自动发音 ---------- */
+const wordStatuses = computed(() =>
+  wordRanges.value.map(r => wordStatus(typed.value, target.value, r, wordRanges.value))
+)
+watch(wordStatuses, (now, prev) => {
+  if (!autoSpeak.value) return
+  if (!prev) return
+  for (let i = 0; i < now.length; i++) {
+    // 词从 typing 变为完成（ok/err）时朗读该词，回退重打也会再次触发
+    if (prev[i] === 'typing' && (now[i] === 'ok' || now[i] === 'err')) {
+      speak(wordRanges.value[i].word)
+    }
+  }
+})
+
 /* ---------- 词典面板 ---------- */
 const dictWord = computed(() => {
   const r = wordRanges.value[currentWordIndex(typed.value, wordRanges.value)]
@@ -304,7 +432,10 @@ function typeChar(ch) {
 function backspace() {
   if (loading.value || error.value || !target.value) return
   if (sentenceDone.value || paraDone.value) return
-  if (typed.value.length > 0) typed.value = typed.value.slice(0, -1)
+  if (typed.value.length > 0) {
+    typed.value = typed.value.slice(0, -1)
+    sentDeleted++   // 统计删除字符（错误率口径）
+  }
 }
 
 function finishSentence() {
@@ -342,6 +473,7 @@ function finishSentence() {
   st.perSentence.push({ n: sentNo, words: wordRanges.value.length, ok: wOk, err: wordRanges.value.length - wOk, charOk: ok, charTot: tot })
   st.wrongList.push({ sent: sentNo, bad })
   sentenceResult.value = { words: wordRanges.value.length, ok: wOk, bad }
+  reportStats(wOk, wordRanges.value.length, ok, tot, sentDeleted)
 
   if (isLast.value) {
     paraDone.value = true
@@ -362,6 +494,24 @@ function nextSentence() {
   typed.value = ''
   sentenceDone.value = false
   sentenceResult.value = null
+  sentStart = Date.now()
+  sentDeleted = 0
+}
+
+/** 登录用户：上报本句跟打成绩（不阻塞、失败静默） */
+function reportStats(wordOk, wordTot, charOk, charTot, deleted) {
+  if (!user.value || !charTot) return
+  const duration = Math.max(0, (Date.now() - sentStart) / 1000)
+  postStats({
+    course: currentCourse.value.title,
+    paragraph: currentPara.value.title,
+    char_ok: charOk,
+    char_tot: charTot,
+    word_ok: wordOk,
+    word_tot: wordTot,
+    duration,
+    deleted,
+  }).catch(() => {})
 }
 
 function showToast({ ok, words }) {
@@ -386,6 +536,8 @@ function resetSentence() {
   waitEnter.value = null
   sentenceResult.value = null
   showSummaryFlag.value = false
+  sentStart = Date.now()
+  sentDeleted = 0
   if (summaryTimer) { clearTimeout(summaryTimer); summaryTimer = null }
   if (wasDone) {              // 整段完成后重打：重新计时，避免把等待时间计入总结
     startTime.value = null
@@ -404,6 +556,8 @@ function resetPara() {
   waitEnter.value = null
   showSummaryFlag.value = false
   startTime.value = null
+  sentStart = Date.now()
+  sentDeleted = 0
   if (timerId) clearInterval(timerId)
   timerId = null
   if (summaryTimer) { clearTimeout(summaryTimer); summaryTimer = null }
@@ -423,6 +577,30 @@ function selectCourse(i) {
   resetPara()
 }
 
+/** 轻量刷新课程树与词典（不显示加载骨架屏） */
+async function refreshData() {
+  const [cs, d] = await Promise.all([fetchCourses(), fetchLexemes()])
+  courses.value = cs
+  dict.value = d
+}
+
+/** 生成完成：后台刷新课程树与词典，模态框内展示统计；点「进入课程」时选中 */
+function onCourseCreated() {
+  refreshData()
+}
+
+/** 进入生成的课程 */
+function openCourse(id) {
+  const i = courses.value.findIndex(c => c.id === id)
+  if (i >= 0) {
+    courseIdx.value = i
+    articleIdx.value = 0
+    paraIdx.value = 0
+    resetPara()
+  }
+  showGenerate.value = false
+}
+
 function selectArticle(i) {
   if (i === articleIdx.value) return
   articleIdx.value = i
@@ -434,6 +612,17 @@ function setMode(m) {
   mode.value = m
   resetSentence()
 }
+
+/** 段内上一句/下一句（越界钳制，切句后重置跟打状态） */
+function gotoRel(d) {
+  const sents = currentPara.value.sentences
+  const n = Math.min(Math.max(sentIdx.value + d, 0), sents.length - 1)
+  if (n === sentIdx.value) return
+  sentIdx.value = n
+  resetSentence()
+}
+function gotoPrev() { gotoRel(-1) }
+function gotoNext() { gotoRel(1) }
 
 function showSummary() {
   if (showSummaryFlag.value || !paraStats.value) return
@@ -462,8 +651,23 @@ function speakSentenceSlow() { speak(currentSent.value.text, 0.7) }
 
 /* ---------- 键盘 ---------- */
 function onKeydown(e) {
-  if (e.ctrlKey || e.metaKey || e.altKey) return
   if (e.isComposing) return   // 中文输入法组合期间不接管按键
+  if (e.key === 'Escape') {
+    if (zenMode.value) {
+      zenMode.value = false
+      zenHintOn.value = false
+      clearTimeout(zenHintTimer)
+      focusTrack()
+    }
+    return
+  }
+  // Alt+←/→ 段内切换上一句/下一句（与打字输入不冲突）
+  if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault()
+    if (e.key === 'ArrowLeft') gotoPrev(); else gotoNext()
+    return
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return
   // 交互控件（按钮/复选框/可发音单词等）的键盘行为交给原生处理，
   // 否则 Tab 聚焦后按 Enter/空格会被当作跟打输入拦截
   if (e.target instanceof Element && e.target.closest('button, input, label, a, [role="button"]')) return
@@ -499,6 +703,9 @@ async function loadData() {
 
 onMounted(async () => {
   await loadData()
+  sentStart = Date.now()
+  sentDeleted = 0
+  restoreSession()
   window.addEventListener('keydown', onKeydown)
   if ('speechSynthesis' in window) {
     speechSynthesis.getVoices()
@@ -507,11 +714,42 @@ onMounted(async () => {
   }
 })
 
+/* ---------- 账号 ---------- */
+function onAuthed({ token, user: u }) {
+  setToken(token)
+  setStoredUser(u)
+  user.value = u
+  refreshData()   // 登录后重新拉课程/词典（匿名时看不到私有课程）
+}
+
+async function logout() {
+  try { await apiLogout() } catch (e) { /* 服务端 token 可能已失效 */ }
+  setToken('')
+  setStoredUser(null)
+  user.value = null
+  refreshData()   // 登出后隐藏私有课程
+}
+
+/** 刷新页面后恢复会话（token 失效则清除登录态） */
+async function restoreSession() {
+  if (!getToken() || !user.value) return
+  try {
+    const data = await fetchMe()
+    user.value = data.user
+    setStoredUser(data.user)
+  } catch (e) {
+    setToken('')
+    setStoredUser(null)
+    user.value = null
+  }
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   if (timerId) clearInterval(timerId)
   if (summaryTimer) clearTimeout(summaryTimer)
   if (toastTimer) clearTimeout(toastTimer)
+  if (zenHintTimer) clearTimeout(zenHintTimer)
   if (loadAbort) loadAbort.abort()
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = prevVoicesHandler
 })

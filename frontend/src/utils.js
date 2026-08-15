@@ -21,6 +21,8 @@ function typedWords(typed) {
  * 按「词内对齐」判定：每个目标词与其对应的用户输入词逐字符比较。
  * 这样打错一个字符后不会整句错位飘红；注意缺/多打字符导致词位整体偏移时，
  * 后续本应对齐的词会整体逐字标红（启发式局限，可接受）。
+ * 用户词可能带前导标点（如目标 "(updated" 时输入词为 "(updated"），
+ * 与目标词对齐时先跳过前导标点，避免括号把整词顶错位。
  */
 export function charStatus(typed, target, i, ranges = splitWords(target)) {
   if (i >= typed.length) return 'pend'
@@ -30,7 +32,12 @@ export function charStatus(typed, target, i, ranges = splitWords(target)) {
   if (r && uw !== undefined) {
     const off = i - r.start
     if (off >= 0 && off < uw.length) {
-      return uw[off] === target[i] ? 'ok' : 'err'
+      // 跳过用户词前导标点后，目标词字符与用户词逐字符对齐
+      const lead = uw.match(/^[^\w'-]*/)[0].length
+      const k = off + lead
+      if (k >= 0 && k < uw.length) {
+        return uw[k] === target[i] ? 'ok' : 'err'
+      }
     }
   }
   // 词数错位 / 词间隙 / 越界时退化为直接下标比较
@@ -40,6 +47,7 @@ export function charStatus(typed, target, i, ranges = splitWords(target)) {
 /**
  * 词状态：pending 未开始 / typing 输入中 / ok 正确 / err 错误
  * 按「用户第 n 个完整词 vs 目标第 n 个词」判定，与用户的直觉一致。
+ * 比较前去掉用户词两侧标点（如 "(updated" / "Monday):" 中的括号冒号）。
  */
 export function wordStatus(typed, target, r, ranges = splitWords(target)) {
   const idx = ranges.findIndex(x => x.start === r.start)
@@ -51,8 +59,8 @@ export function wordStatus(typed, target, r, ranges = splitWords(target)) {
     return typed.length > r.start ? 'typing' : 'pending'
   }
   if (typed.length < r.end) return 'typing'       // 仍在输入这个词
-  // 去掉用户词尾部标点（如句尾逗号）后与目标词比较
-  return uw.replace(/[^\w'-]+$/g, '') === tw ? 'ok' : 'err'
+  // 去掉用户词首尾标点后与目标词比较
+  return uw.replace(/^[^\w'-]+|[^\w'-]+$/g, '') === tw ? 'ok' : 'err'
 }
 
 /** 当前词下标（正在输入或即将输入） */

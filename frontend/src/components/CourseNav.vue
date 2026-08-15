@@ -70,7 +70,7 @@
               <span class="idx">{{ String(i + 1).padStart(2, '0') }}</span>
               <span class="body">
                 <span class="title" :title="a.title">{{ a.title }}</span>
-                <span class="meta">{{ a.paragraphs.length }} 段</span>
+                <span class="meta">{{ articleMeta(a) }}</span>
               </span>
               <PhCheck v-if="i === articleIdx" :size="14" weight="bold" class="check" />
             </button>
@@ -90,6 +90,7 @@ const props = defineProps({
   courses: { type: Array, default: () => [] },
   courseIdx: { type: Number, default: 0 },
   articleIdx: { type: Number, default: 0 },
+  me: { type: Object, default: null },
 })
 const emit = defineEmits(['select-course', 'select-article'])
 
@@ -111,7 +112,14 @@ const currentArticleTitle = computed(() =>
 function courseMeta(c) {
   const arts = c.articles || []
   const paras = arts.reduce((s, a) => s + (a.paragraphs ? a.paragraphs.length : 0), 0)
-  return `${arts.length} 文章 · ${paras} 段`
+  let who = '系统'
+  if (c.owner) who = props.me && c.owner.id === props.me.id ? '我的' : c.owner.username
+  return `${who} · ${arts.length} 文章 · ${paras} 段`
+}
+
+function articleMeta(a) {
+  const base = `${a.paragraphs ? a.paragraphs.length : 0} 段`
+  return a.user ? `${base} · by ${a.user.username}` : base
 }
 
 function toggle(which) {

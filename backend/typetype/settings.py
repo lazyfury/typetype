@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -39,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # 第三方
     'rest_framework',
+    'rest_framework.authtoken',
     'corsheaders',
     # 业务
     'api',
@@ -135,4 +137,43 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
     ],
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.AllowAny',
+    ],
 }
+
+# --- 长文生成课程（LLM 直调，OpenAI 兼容接口） ---
+# 配置来源优先级：环境变量 > backend/.env > 默认值
+# .env 示例：
+#   LLM_API_KEY=sk-xxx
+#   LLM_BASE_URL=https://api.deepseek.com/v1
+#   LLM_MODEL=deepseek-chat
+
+
+def _load_dotenv(path=None):
+    """极简 .env 加载器（仅标准库）：读取 KEY=VALUE 行，不覆盖已存在的环境变量"""
+    if path is None:
+        path = os.path.join(str(BASE_DIR), ".env")
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ.setdefault(k, v)
+    except FileNotFoundError:
+        pass
+
+
+_load_dotenv()
+
+LLM_API_KEY = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or ""
+LLM_BASE_URL = (os.environ.get("LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+LLM_MODEL = os.environ.get("LLM_MODEL") or "gpt-4o-mini"
+LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT") or "120")

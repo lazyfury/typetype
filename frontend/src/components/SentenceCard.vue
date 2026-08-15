@@ -1,39 +1,66 @@
 <template>
-  <div class="panel s-card" :key="sentIdx">
-    <div class="s-meta">
-      <span class="pos">句子 <b>{{ sentIdx + 1 }}</b> / {{ sentTotal }}</span>
-      <span class="spacer"></span>
-      <button class="mini-btn" title="播放整句" aria-label="播放整句" @click="$emit('speak-sent')">
-        <PhSpeakerHigh :size="14" weight="bold" /> 整句
-      </button>
-      <button class="mini-btn" title="慢速播放" aria-label="慢速播放整句" @click="$emit('speak-slow')">
-        <PhSpeakerLow :size="14" weight="bold" /> 慢速
-      </button>
-    </div>
+  <div class="panel s-card" :class="{ zen }" :key="sentIdx">
+    <template v-if="!zen">
+      <div class="s-meta">
+        <span class="pos">句子 <b>{{ sentIdx + 1 }}</b> / {{ sentTotal }}</span>
+        <button
+          class="mini-btn"
+          :disabled="sentIdx === 0"
+          title="上一句"
+          aria-label="上一句"
+          @click="$emit('prev-sent')"
+        >
+          <PhCaretLeft :size="13" weight="bold" /> 上一句
+        </button>
+        <button
+          class="mini-btn"
+          :disabled="sentIdx === sentTotal - 1"
+          title="下一句"
+          aria-label="下一句"
+          @click="$emit('next-sent')"
+        >
+          下一句 <PhCaretRight :size="13" weight="bold" />
+        </button>
+        <span class="spacer"></span>
+        <button class="mini-btn" title="播放整句" aria-label="播放整句" @click="$emit('speak-sent')">
+          <PhSpeakerHigh :size="14" weight="bold" /> 整句
+        </button>
+        <button class="mini-btn" title="慢速播放" aria-label="慢速播放整句" @click="$emit('speak-slow')">
+          <PhSpeakerLow :size="14" weight="bold" /> 慢速
+        </button>
+      </div>
 
-    <div v-if="showZh" class="s-zh">{{ sent.zh }}</div>
+      <div v-if="showZh" class="s-zh">{{ sent.zh }}</div>
 
-    <div class="s-target" lang="en">
-      <span
-        v-for="(r, i) in wordRanges"
-        :key="i"
-        class="word"
-        :class="{ current: ws[i] === 'typing', ok: ws[i] === 'ok', err: ws[i] === 'err' }"
-        :title="ipaOf(r.word) ? '点击发音' : ''"
-        role="button"
-        tabindex="0"
-        :aria-label="`发音 ${r.word}`"
-        @click="emit('speak-word', r.word)"
-        @keydown.enter.prevent="pronounce(r.word, $event)"
-        @keydown.space.prevent="pronounce(r.word, $event)"
-      >
-        <span class="w">{{ r.word }}</span>
-        <span v-if="showIpa" class="ipa">{{ ipaOf(r.word) }}</span>
-      </span>
+      <div class="s-target" lang="en">
+        <span
+          v-for="(r, i) in wordRanges"
+          :key="i"
+          class="word"
+          :class="{ current: ws[i] === 'typing', ok: ws[i] === 'ok', err: ws[i] === 'err' }"
+          :title="ipaOf(r.word) ? '点击发音' : ''"
+          role="button"
+          tabindex="0"
+          :aria-label="`发音 ${r.word}`"
+          @click="emit('speak-word', r.word)"
+          @keydown.enter.prevent="pronounce(r.word, $event)"
+          @keydown.space.prevent="pronounce(r.word, $event)"
+        >
+          <span class="w">{{ r.word }}</span>
+          <span v-if="showIpa" class="ipa">{{ ipaOf(r.word) }}</span>
+        </span>
+      </div>
+    </template>
+
+    <div v-if="showIpa && trackIpa" class="track-ipa" lang="en" aria-hidden="true">
+      <span class="ti-label">发音</span>
+      <span class="ti-word">{{ curWord }}</span>
+      <span class="ti-ipa">/{{ trackIpa }}/</span>
     </div>
 
     <div
       class="track"
+      :class="{ zen }"
       lang="en"
       tabindex="0"
       role="textbox"
@@ -50,39 +77,41 @@
       <span v-if="sentenceDone || typed.length >= target.length" class="cursor done"></span>
     </div>
 
-    <div class="s-words" lang="en" aria-label="逐词判定">
-      <span v-for="(r, i) in wordRanges" :key="i" class="chip" :class="ws[i]">
-        <PhCheckCircle v-if="ws[i] === 'ok'" :size="11" weight="bold" />
-        <PhXCircle v-else-if="ws[i] === 'err'" :size="11" weight="bold" />
-        <span class="chip-w">{{ r.word }}</span>
-      </span>
-    </div>
+    <template v-if="!zen">
+      <div class="s-words" lang="en" aria-label="逐词判定">
+        <span v-for="(r, i) in wordRanges" :key="i" class="chip" :class="ws[i]">
+          <PhCheckCircle v-if="ws[i] === 'ok'" :size="11" weight="bold" />
+          <PhXCircle v-else-if="ws[i] === 'err'" :size="11" weight="bold" />
+          <span class="chip-w">{{ r.word }}</span>
+        </span>
+      </div>
 
-    <div v-if="sentenceResult" class="s-status" role="status" :class="okAll ? 'is-ok' : 'is-err'">
-      <div class="status-line">
-        <PhCheckCircle v-if="okAll" :size="15" weight="bold" />
-        <PhXCircle v-else :size="15" weight="bold" />
-        <span>
-          <template v-if="okAll">本句全部正确（{{ sentenceResult.ok }}/{{ sentenceResult.words }} 词）</template>
-          <template v-else>正确 {{ sentenceResult.ok }}/{{ sentenceResult.words }} 词</template>
-        </span>
+      <div v-if="sentenceResult" class="s-status" role="status" :class="okAll ? 'is-ok' : 'is-err'">
+        <div class="status-line">
+          <PhCheckCircle v-if="okAll" :size="15" weight="bold" />
+          <PhXCircle v-else :size="15" weight="bold" />
+          <span>
+            <template v-if="okAll">本句全部正确（{{ sentenceResult.ok }}/{{ sentenceResult.words }} 词）</template>
+            <template v-else>正确 {{ sentenceResult.ok }}/{{ sentenceResult.words }} 词</template>
+          </span>
+        </div>
+        <div v-if="sentenceResult.bad.length" class="bad-words">
+          <span v-for="(b, i) in sentenceResult.bad" :key="i" class="bad-word">
+            <b>{{ b.word }}</b>
+            <PhArrowRight :size="12" weight="bold" />
+            <s>{{ b.got || '(空白)' }}</s>
+          </span>
+        </div>
+        <div class="next-hint">{{ nextHint }}</div>
       </div>
-      <div v-if="sentenceResult.bad.length" class="bad-words">
-        <span v-for="(b, i) in sentenceResult.bad" :key="i" class="bad-word">
-          <b>{{ b.word }}</b>
-          <PhArrowRight :size="12" weight="bold" />
-          <s>{{ b.got || '(空白)' }}</s>
-        </span>
-      </div>
-      <div class="next-hint">{{ nextHint }}</div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { PhSpeakerHigh, PhSpeakerLow, PhCheckCircle, PhXCircle, PhArrowRight } from '@phosphor-icons/vue'
-import { charStatus, wordStatus } from '../utils'
+import { PhSpeakerHigh, PhSpeakerLow, PhCheckCircle, PhXCircle, PhArrowRight, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue'
+import { charStatus, wordStatus, currentWordIndex } from '../utils'
 
 const props = defineProps({
   sent: { type: Object, required: true },
@@ -98,8 +127,9 @@ const props = defineProps({
   sentenceResult: { type: Object, default: null },
   isLast: { type: Boolean, default: false },
   paraDone: { type: Boolean, default: false },
+  zen: { type: Boolean, default: false },
 })
-const emit = defineEmits(['speak-sent', 'speak-slow', 'speak-word'])
+const emit = defineEmits(['speak-sent', 'speak-slow', 'speak-word', 'prev-sent', 'next-sent'])
 
 const charCls = computed(() => {
   const ranges = props.wordRanges
@@ -121,6 +151,13 @@ function ipaOf(word) {
   const entry = (props.sent && props.sent.ipas || []).find(x => x.word === word)
   return entry ? entry.ipa : ''
 }
+
+/** 当前输入/即将输入的词（用于输入框上方的发音条） */
+const curWord = computed(() => {
+  const r = props.wordRanges[currentWordIndex(props.typed, props.wordRanges)]
+  return r ? r.word : ''
+})
+const trackIpa = computed(() => ipaOf(curWord.value))
 
 const nextHint = computed(() => {
   if (!props.sentenceResult) return ''
@@ -194,6 +231,37 @@ const nextHint = computed(() => {
 .word.err .w { color: var(--err); }
 .word.err .ipa { color: color-mix(in srgb, var(--err) 65%, var(--muted)); }
 
+/* ---------- 输入框上方发音条 ---------- */
+.track-ipa {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px 7px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.track-ipa .ti-label {
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.track-ipa .ti-word {
+  color: var(--accent);
+  font-weight: 600;
+}
+.track-ipa .ti-ipa {
+  color: var(--muted);
+}
+.mini-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.mini-btn:disabled:hover {
+  border-color: var(--border);
+  color: var(--text-2);
+  background: var(--bg);
+}
+
 /* ---------- 跟打轨道（签名元素） ---------- */
 .track {
   font-family: var(--mono);
@@ -213,7 +281,7 @@ const nextHint = computed(() => {
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.track .ch { white-space: pre; transition: color .1s, background-color .1s; }
+.track .ch { white-space: pre-wrap; transition: color .1s, background-color .1s; }
 .track .ch.ok { color: var(--ok); }
 .track .ch.err {
   color: var(--err);
@@ -261,6 +329,23 @@ const nextHint = computed(() => {
 .chip.err { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 35%, transparent); color: var(--err); }
 .chip.typing { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
 .chip.pending { background: transparent; }
+
+/* ---------- 禅模式：只保留输入框 ---------- */
+.s-card.zen {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.track.zen {
+  font-size: 25px;
+  line-height: 2.15;
+  min-height: 116px;
+  padding: 16px 24px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.track.zen .cursor { height: 30px; }
 
 /* ---------- 结果状态 ---------- */
 .s-status { margin-top: 16px; }

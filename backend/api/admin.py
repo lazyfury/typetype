@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Course, Article, Paragraph, Sentence, WordIpa, Lexeme
+from .models import Course, Article, Paragraph, Sentence, WordIpa, Lexeme, GenerationJob, TypingStat
 
 
 class SentenceInline(admin.TabularInline):
@@ -28,15 +28,15 @@ class ArticleInline(admin.TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ("sort_order", "title")
+    list_display = ("sort_order", "title", "owner")
     ordering = ("sort_order",)
     inlines = [ArticleInline]
 
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ("sort_order", "title", "course")
-    list_filter = ("course",)
+    list_display = ("sort_order", "title", "course", "user")
+    list_filter = ("course", "user")
     ordering = ("course__sort_order", "sort_order")
     inlines = [ParagraphInline]
 
@@ -61,3 +61,16 @@ class LexemeAdmin(admin.ModelAdmin):
     list_display = ("word", "pos", "zh")
     search_fields = ("word", "zh")
     ordering = ("word",)
+
+
+@admin.register(GenerationJob)
+class GenerationJobAdmin(admin.ModelAdmin):
+    list_display = ("id", "title", "status", "progress", "stats", "created_at")
+    list_filter = ("status",)
+    readonly_fields = ("text", "error", "step")
+
+
+@admin.register(TypingStat)
+class TypingStatAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "word_ok", "word_tot", "char_ok", "char_tot", "duration", "created_at")
+    list_filter = ("user",)

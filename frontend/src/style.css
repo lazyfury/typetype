@@ -281,7 +281,83 @@ kbd {
   white-space: nowrap;
 }
 
+/* ---------- 面包屑条（header 第二行） ---------- */
+
+.crumbbar {
+  position: sticky;
+  top: 58px;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 24px;
+  min-height: 33px;
+  background: var(--bg-elev);
+  background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+}
+.crumb {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb.cur { color: var(--text-2); font-weight: 600; }
+.crumb-arrow { color: var(--border-strong); flex-shrink: 0; }
+.crumb-stats {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .crumbbar { position: static; padding: 6px 16px; }
+  .crumb { max-width: 130px; }
+}
+
+.header-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
 .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.user-chip:hover { background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-hover)); }
+.user-chip .uname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- three-column layout ---------- */
 
@@ -318,6 +394,7 @@ kbd {
 }
 @media (max-width: 1160px) { .col-right { display: none; } }
 @media (max-width: 900px) {
+  .header-center { flex: none; justify-content: flex-start; order: 3; }
   .layout { flex-direction: column; padding: 16px 16px 40px; }
   .col-left { width: 100%; position: static; }
   .topbar { padding: 0 16px; }
@@ -389,6 +466,48 @@ kbd {
 .error-state p { font-size: 13.5px; color: var(--text-2); }
 .error-state .hint { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
+/* ---------- zen mode (禅模式：只保留输入框) ---------- */
+
+.zen .topbar,
+.zen .crumbbar,
+.zen .col-left,
+.zen .col-right,
+.zen .progress-wrap,
+.zen .upcoming {
+  display: none;
+}
+.zen .layout {
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+  padding: 0 20px;
+  align-items: center;
+  justify-content: center;
+}
+.zen .col-main {
+  flex: none;
+  width: min(920px, 94vw);
+}
+.icon-btn.active {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.zen-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: .03em;
+  pointer-events: none;
+  z-index: 45;
+}
+.zen-hint-enter-active, .zen-hint-leave-active { transition: opacity .5s ease; }
+.zen-hint-enter-from, .zen-hint-leave-to { opacity: 0; }
+
 /* ---------- toast (连打模式单句结果) ---------- */
 
 .toast {
@@ -413,3 +532,17 @@ kbd {
 .toast.err svg { color: var(--err); }
 .toast-enter-active, .toast-leave-active { transition: opacity .2s ease, transform .2s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(6px); }
+
+/* ---------- header 工具栏分区 ---------- */
+
+.tool-spacer { flex: 1; min-width: 8px; }
+.tool-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 2px;
+  background: var(--border);
+}
+@media (max-width: 900px) {
+  .tool-spacer { display: none; }
+  .tool-divider { display: none; }
+}
