@@ -8,9 +8,9 @@
       </div>
 
       <div class="toolbar">
-        <div class="seg" aria-label="练习模式">
-          <button :class="{ active: mode === 'sentence' }" @click="setMode('sentence')">逐句</button>
-          <button :class="{ active: mode === 'continuous' }" @click="setMode('continuous')">连打</button>
+        <div class="seg" role="group" aria-label="练习模式">
+          <button :class="{ active: mode === 'sentence' }" :aria-pressed="mode === 'sentence'" @click="setMode('sentence')">逐句</button>
+          <button :class="{ active: mode === 'continuous' }" :aria-pressed="mode === 'continuous'" @click="setMode('continuous')">连打</button>
         </div>
 
         <label class="pill" :class="{ on: showZh }">
@@ -65,20 +65,27 @@
 
       <section class="col-main">
         <div class="progress-wrap">
-          <div class="progress-bar">
+          <div
+            class="progress-bar"
+            role="progressbar"
+            aria-label="段落进度"
+            :aria-valuenow="progressPct"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
             <div class="progress-fill" :style="{ width: progressPct + '%' }"></div>
           </div>
           <span class="lbl">{{ progressLabel }}</span>
         </div>
 
-        <div v-if="loading" class="panel skeleton">
+        <div v-if="loading" class="panel skeleton" aria-busy="true" aria-label="加载中">
           <div class="sk sk-line" style="width: 28%"></div>
           <div class="sk sk-block"></div>
           <div class="sk sk-line" style="width: 92%"></div>
           <div class="sk sk-line" style="width: 58%"></div>
         </div>
 
-        <div v-else-if="error" class="panel error-state">
+        <div v-else-if="error" class="panel error-state" role="alert">
           <PhWarningCircle :size="30" weight="bold" />
           <p>{{ error }}</p>
           <p class="hint">请确认后端已启动：cd backend &amp;&amp; ./venv/bin/python manage.py runserver</p>
@@ -121,12 +128,20 @@
         />
       </aside>
     </main>
+
+    <transition name="toast">
+      <div v-if="toast" class="toast" :class="{ err: toast.ok < toast.words }" role="status">
+        <PhCheckCircle v-if="toast.ok === toast.words" :size="14" weight="bold" />
+        <PhXCircle v-else :size="14" weight="bold" />
+        <span>本句正确 {{ toast.ok }}/{{ toast.words }} 词</span>
+      </div>
+    </transition>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle } from '@phosphor-icons/vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { PhSun, PhMoonStars, PhArrowsClockwise, PhWarningCircle, PhCheckCircle, PhXCircle } from '@phosphor-icons/vue'
 import { fetchParagraphs, fetchLexemes } from './api'
 import { splitWords, wordStatus, currentWordIndex, matchingCharCount, speak } from './utils'
 import ParagraphList from './components/ParagraphList.vue'
@@ -156,6 +171,11 @@ const showSummaryFlag = ref(false)
 const startTime = ref(null)
 const now = ref(0)
 let timerId = null
+let summaryTimer = null          // 连打模式段末延迟总结的定时器
+let toastTimer = null
+let loadAbort = null             // loadData 取消控制
+let prevVoicesHandler = null     // 被覆盖的 speechSynthesis.onvoiceschanged
+const toast = ref(null)          // 连打模式单句结果 toast
 
 /* ---------- 主题 ---------- */
 function initialTheme() {
@@ -174,7 +194,10 @@ function applyTheme(t) {
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', t === 'dark' ? '#0d1117' : '#f2f4f7')
 }
-function toggleTheme() { theme.value = isDark.value ? 'light' : 'dark' }
+function toggleTheme() {
+  theme.value = isDark.value ? 'light' : 'dark'
+  focusTrack()   // 移焦回跟打轨道，避免焦点留在按钮上导致后续打字被拦截
+}
 
 /* ---------- computed ---------- */
 const currentPara = computed(() => paragraphs.value[paraIdx.value] || { sentences: [] })
@@ -207,7 +230,7 @@ const elapsed = computed(() => (startTime.value ? (now.value - startTime.value) 
 const timeText = computed(() => elapsed.value.toFixed(1) + 's')
 const wpmText = computed(() => {
   if (elapsed.value < 3) return '–'
-  const done = wordRanges.value.filter(r => ['ok', 'err'].includes(wordStatus(typed.value, target.value, r))).length
+  const done = wordRanges.value.filter(r => ['ok', 'err'].includes(wordStatus(typed.value, target.value, r, wordRanges.value))).length
   return String(Math.round(done / (elapsed.value / 60)))
 })
 const accText = computed(() => {
@@ -216,7 +239,7 @@ const accText = computed(() => {
   return Math.round(ok / typed.value.length * 100) + '%'
 })
 const doneWordsText = computed(() => {
-  const done = wordRanges.value.filter(r => ['ok', 'err'].includes(wordStatus(typed.value, target.value, r))).length
+  const done = wordRanges.value.filter(r => ['ok', 'err'].includes(wordStatus(typed.value, target.value, r, wordRanges.value))).length
   return `${done} / ${wordRanges.value.length}`
 })
 
@@ -240,6 +263,7 @@ const dictAfter = computed(() => target.value.slice(dictRanges.value.end))
 
 /* ---------- 跟打逻辑 ---------- */
 function typeChar(ch) {
+  if (loading.value || error.value || !target.value) return
   if (sentenceDone.value || paraDone.value) return
   if (!startTime.value) {
     startTime.value = Date.now()
@@ -251,6 +275,7 @@ function typeChar(ch) {
 }
 
 function backspace() {
+  if (loading.value || error.value || !target.value) return
   if (sentenceDone.value || paraDone.value) return
   if (typed.value.length > 0) typed.value = typed.value.slice(0, -1)
 }
@@ -261,10 +286,22 @@ function finishSentence() {
     paraStats.value = { charOk: 0, charTot: 0, wordOk: 0, wordTot: 0, perSentence: [], wrongList: [] }
   }
   const st = paraStats.value
+  const sentNo = sentIdx.value + 1
+  // 「重打本句」语义：同一句再次完成时替换上次统计，而不是重复累计
+  const prevIdx = st.perSentence.findIndex(p => p.n === sentNo)
+  if (prevIdx >= 0) {
+    const prev = st.perSentence[prevIdx]
+    st.charOk -= prev.charOk; st.charTot -= prev.charTot
+    st.wordOk -= prev.ok; st.wordTot -= prev.words
+    st.perSentence.splice(prevIdx, 1)
+    const wlIdx = st.wrongList.findIndex(p => p.sent === sentNo)
+    if (wlIdx >= 0) st.wrongList.splice(wlIdx, 1)
+  }
+
   let wOk = 0
   const bad = []
   for (const r of wordRanges.value) {
-    const ws = wordStatus(typed.value, target.value, r)
+    const ws = wordStatus(typed.value, target.value, r, wordRanges.value)
     if (ws === 'ok') wOk++
     else if (ws !== 'pending') {   // 句末不存在未开始的词，其余一律计入错误
       const uw = typed.value.trimEnd().split(/\s+/).filter(Boolean)[wordRanges.value.indexOf(r)]
@@ -272,20 +309,23 @@ function finishSentence() {
     }
   }
   const tot = typed.value.length
-  const ok = matchingCharCount(typed.value, target.value)
+  const ok = matchingCharCount(typed.value, target.value, wordRanges.value)
   st.charOk += ok; st.charTot += tot
   st.wordOk += wOk; st.wordTot += wordRanges.value.length
-  st.perSentence.push({ n: sentIdx.value + 1, words: wordRanges.value.length, ok: wOk, err: wordRanges.value.length - wOk })
-  st.wrongList.push({ sent: sentIdx.value + 1, bad })
+  st.perSentence.push({ n: sentNo, words: wordRanges.value.length, ok: wOk, err: wordRanges.value.length - wOk, charOk: ok, charTot: tot })
+  st.wrongList.push({ sent: sentNo, bad })
   sentenceResult.value = { words: wordRanges.value.length, ok: wOk, bad }
 
   if (isLast.value) {
     paraDone.value = true
     if (mode.value === 'sentence') waitEnter.value = 'summary'
-    else setTimeout(showSummary, 800)
+    else summaryTimer = setTimeout(showSummary, 800)
   } else {
     if (mode.value === 'sentence') waitEnter.value = 'next'
-    else nextSentence()   // 连打：无缝衔接，不丢字符
+    else {
+      showToast({ ok: wOk, words: wordRanges.value.length })   // 连打：同步切句，单句结果用 toast 反馈
+      nextSentence()
+    }
   }
 }
 
@@ -297,13 +337,34 @@ function nextSentence() {
   sentenceResult.value = null
 }
 
+function showToast({ ok, words }) {
+  toast.value = { ok, words }
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (toast.value = null), 1800)
+}
+
+/** 把焦点移回跟打轨道，保证控件激活后直接打字不中断 */
+function focusTrack() {
+  nextTick(() => {
+    const el = document.querySelector('.track')
+    if (el) el.focus()
+  })
+}
+
 function resetSentence() {
+  const wasDone = paraDone.value
   typed.value = ''
   sentenceDone.value = false
   paraDone.value = false
   waitEnter.value = null
   sentenceResult.value = null
   showSummaryFlag.value = false
+  if (summaryTimer) { clearTimeout(summaryTimer); summaryTimer = null }
+  if (wasDone) {              // 整段完成后重打：重新计时，避免把等待时间计入总结
+    startTime.value = null
+    if (timerId) { clearInterval(timerId); timerId = null }
+  }
+  focusTrack()
 }
 
 function resetPara() {
@@ -318,6 +379,8 @@ function resetPara() {
   startTime.value = null
   if (timerId) clearInterval(timerId)
   timerId = null
+  if (summaryTimer) { clearTimeout(summaryTimer); summaryTimer = null }
+  focusTrack()
 }
 
 function selectPara(i) {
@@ -331,7 +394,7 @@ function setMode(m) {
 }
 
 function showSummary() {
-  if (!paraStats.value) return
+  if (showSummaryFlag.value || !paraStats.value) return
   paraDone.value = true
   const st = paraStats.value
   const t = elapsed.value
@@ -344,6 +407,10 @@ function showSummary() {
     wrongList: st.wrongList.filter(p => p.bad.length).flatMap(p => p.bad.map(b => ({ sent: p.sent, ...b }))),
   }
   showSummaryFlag.value = true
+  nextTick(() => {
+    const t = document.getElementById('summary-title')
+    if (t) t.focus()
+  })
 }
 const summaryStats = ref(null)
 
@@ -354,6 +421,10 @@ function speakSentenceSlow() { speak(currentSent.value.text, 0.7) }
 /* ---------- 键盘 ---------- */
 function onKeydown(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.isComposing) return   // 中文输入法组合期间不接管按键
+  // 交互控件（按钮/复选框/可发音单词等）的键盘行为交给原生处理，
+  // 否则 Tab 聚焦后按 Enter/空格会被当作跟打输入拦截
+  if (e.target instanceof Element && e.target.closest('button, input, label, a, [role="button"]')) return
   if (e.key === 'Enter') {
     e.preventDefault()
     if (waitEnter.value === 'next') { waitEnter.value = null; nextSentence() }
@@ -361,7 +432,6 @@ function onKeydown(e) {
     return
   }
   if (e.key === 'Backspace') { e.preventDefault(); backspace(); return }
-  if (e.isComposing) return
   if (e.key.length === 1 && /^[\x20-\x7E]$/.test(e.key)) {
     e.preventDefault()
     typeChar(e.key)
@@ -370,14 +440,16 @@ function onKeydown(e) {
 
 /* ---------- 生命周期 ---------- */
 async function loadData() {
+  if (loadAbort) loadAbort.abort()
+  loadAbort = new AbortController()
   loading.value = true
   error.value = ''
   try {
-    const [ps, d] = await Promise.all([fetchParagraphs(), fetchLexemes()])
+    const [ps, d] = await Promise.all([fetchParagraphs(loadAbort.signal), fetchLexemes(loadAbort.signal)])
     paragraphs.value = ps
     dict.value = d
   } catch (e) {
-    error.value = String(e.message || e)
+    if (e.name !== 'AbortError') error.value = String(e.message || e)
   } finally {
     loading.value = false
   }
@@ -388,6 +460,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   if ('speechSynthesis' in window) {
     speechSynthesis.getVoices()
+    prevVoicesHandler = speechSynthesis.onvoiceschanged
     speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices()
   }
 })
@@ -395,5 +468,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   if (timerId) clearInterval(timerId)
+  if (summaryTimer) clearTimeout(summaryTimer)
+  if (toastTimer) clearTimeout(toastTimer)
+  if (loadAbort) loadAbort.abort()
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = prevVoicesHandler
 })
 </script>

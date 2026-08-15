@@ -13,14 +13,19 @@
 
     <div v-if="showZh" class="s-zh">{{ sent.zh }}</div>
 
-    <div class="s-target" role="presentation">
+    <div class="s-target" lang="en">
       <span
         v-for="(r, i) in wordRanges"
         :key="i"
         class="word"
         :class="{ current: ws[i] === 'typing', ok: ws[i] === 'ok', err: ws[i] === 'err' }"
         :title="ipaOf(r.word) ? '点击发音' : ''"
-        @click="$emit('speak-word', r.word)"
+        role="button"
+        tabindex="0"
+        :aria-label="`发音 ${r.word}`"
+        @click="emit('speak-word', r.word)"
+        @keydown.enter.prevent="pronounce(r.word, $event)"
+        @keydown.space.prevent="pronounce(r.word, $event)"
       >
         <span class="w">{{ r.word }}</span>
         <span v-if="showIpa" class="ipa">{{ ipaOf(r.word) }}</span>
@@ -29,10 +34,11 @@
 
     <div
       class="track"
+      lang="en"
       tabindex="0"
       role="textbox"
       aria-label="跟打输入区，直接敲键盘开始"
-      @click="$event.target.focus()"
+      @click="$event.currentTarget.focus()"
     >
       <template v-for="(ch, i) in target.split('')" :key="i">
         <span v-if="!sentenceDone && i === typed.length" class="cursor"></span>
@@ -44,7 +50,7 @@
       <span v-if="sentenceDone || typed.length >= target.length" class="cursor done"></span>
     </div>
 
-    <div class="s-words" aria-label="逐词判定">
+    <div class="s-words" lang="en" aria-label="逐词判定">
       <span v-for="(r, i) in wordRanges" :key="i" class="chip" :class="ws[i]">
         <PhCheckCircle v-if="ws[i] === 'ok'" :size="11" weight="bold" />
         <PhXCircle v-else-if="ws[i] === 'err'" :size="11" weight="bold" />
@@ -52,7 +58,7 @@
       </span>
     </div>
 
-    <div v-if="sentenceResult" class="s-status" :class="okAll ? 'is-ok' : 'is-err'">
+    <div v-if="sentenceResult" class="s-status" role="status" :class="okAll ? 'is-ok' : 'is-err'">
       <div class="status-line">
         <PhCheckCircle v-if="okAll" :size="15" weight="bold" />
         <PhXCircle v-else :size="15" weight="bold" />
@@ -93,15 +99,23 @@ const props = defineProps({
   isLast: { type: Boolean, default: false },
   paraDone: { type: Boolean, default: false },
 })
-defineEmits(['speak-sent', 'speak-slow', 'speak-word'])
+const emit = defineEmits(['speak-sent', 'speak-slow', 'speak-word'])
 
-const charCls = computed(() =>
-  props.target.split('').map((_, i) => charStatus(props.typed, props.target, i))
-)
-const ws = computed(() =>
-  props.wordRanges.map(r => wordStatus(props.typed, props.target, r))
-)
+const charCls = computed(() => {
+  const ranges = props.wordRanges
+  return props.target.split('').map((_, i) => charStatus(props.typed, props.target, i, ranges))
+})
+const ws = computed(() => {
+  const ranges = props.wordRanges
+  return ranges.map(r => wordStatus(props.typed, props.target, r, ranges))
+})
 const okAll = computed(() => props.sentenceResult && props.sentenceResult.ok === props.sentenceResult.words)
+
+/** 键盘激活发音后把焦点归还，避免后续打字被全局监听的交互豁免拦截 */
+function pronounce(word, e) {
+  emit('speak-word', word)
+  e.target.blur()
+}
 
 function ipaOf(word) {
   const entry = (props.sent && props.sent.ipas || []).find(x => x.word === word)
@@ -116,8 +130,8 @@ const nextHint = computed(() => {
       : '正在生成整段总结…'
   }
   return props.mode === 'sentence'
-    ? '按 Enter 或继续输入下一句（句末自动判定）'
-    : '即将自动进入下一句…'
+    ? '按 Enter 继续下一句'
+    : '自动进入下一句（单句结果见左下角提示）'
 })
 </script>
 

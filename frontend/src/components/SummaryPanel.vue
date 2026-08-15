@@ -2,7 +2,7 @@
   <div class="panel summary">
     <div class="summary-title">
       <PhCheckCircle :size="20" weight="bold" />
-      <h2>整段验证完成</h2>
+      <h2 id="summary-title" tabindex="-1">整段验证完成</h2>
     </div>
 
     <div class="big-stats">
@@ -14,7 +14,7 @@
 
     <div class="per-sentence">
       <table>
-        <thead><tr><th>句子</th><th>词数</th><th>正确</th><th>错误</th></tr></thead>
+        <thead><tr><th scope="col">句子</th><th scope="col">词数</th><th scope="col">正确</th><th scope="col">错误</th></tr></thead>
         <tbody>
           <tr v-for="row in stats.perSentence" :key="row.n">
             <td class="n">句 {{ row.n }}</td>

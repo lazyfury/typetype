@@ -19,11 +19,11 @@ function typedWords(typed) {
 /**
  * 字符状态：ok 正确 / err 错误 / pend 未输入
  * 按「词内对齐」判定：每个目标词与其对应的用户输入词逐字符比较。
- * 这样打错一个字符后不会整句错位飘红，后续打对的词仍显示绿色。
+ * 这样打错一个字符后不会整句错位飘红；注意缺/多打字符导致词位整体偏移时，
+ * 后续本应对齐的词会整体逐字标红（启发式局限，可接受）。
  */
-export function charStatus(typed, target, i) {
+export function charStatus(typed, target, i, ranges = splitWords(target)) {
   if (i >= typed.length) return 'pend'
-  const ranges = splitWords(target)
   const r = ranges.find(x => x.end > i)          // 覆盖下标 i 的目标词（间隙归下一个词）
   const idx = r ? ranges.indexOf(r) : -1
   const uw = idx >= 0 ? typedWords(typed)[idx] : undefined
@@ -41,9 +41,9 @@ export function charStatus(typed, target, i) {
  * 词状态：pending 未开始 / typing 输入中 / ok 正确 / err 错误
  * 按「用户第 n 个完整词 vs 目标第 n 个词」判定，与用户的直觉一致。
  */
-export function wordStatus(typed, target, r) {
-  const ranges = splitWords(target)
+export function wordStatus(typed, target, r, ranges = splitWords(target)) {
   const idx = ranges.findIndex(x => x.start === r.start)
+  if (idx < 0) return 'pending'                   // 防御：r 不在目标句中
   const tw = ranges[idx].word
   const uw = typedWords(typed)[idx]
   if (uw === undefined) {
@@ -64,10 +64,10 @@ export function currentWordIndex(typed, wordRanges) {
 }
 
 /** 对齐后的匹配字符数（用于正确率统计，与界面着色一致） */
-export function matchingCharCount(typed, target) {
+export function matchingCharCount(typed, target, ranges = splitWords(target)) {
   let ok = 0
   for (let i = 0; i < typed.length; i++) {
-    if (charStatus(typed, target, i) === 'ok') ok++
+    if (charStatus(typed, target, i, ranges) === 'ok') ok++
   }
   return ok
 }
@@ -88,5 +88,5 @@ export function speak(text, rate = 1) {
 
 /** HTML 转义 */
 export function esc(s) {
-  return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+  return String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 }

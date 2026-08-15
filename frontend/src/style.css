@@ -17,7 +17,6 @@
   --muted: #8b98a9;
 
   --accent: #e8b34b;           /* amber highlighter, the one accent */
-  --accent-text: #14100a;
   --accent-soft: rgba(232, 179, 75, .13);
   --accent-border: rgba(232, 179, 75, .42);
 
@@ -55,14 +54,13 @@
   --muted: #637184;
 
   --accent: #8a5a0e;
-  --accent-text: #ffffff;
   --accent-soft: rgba(138, 90, 14, .12);
   --accent-border: rgba(138, 90, 14, .45);
 
   --ok: #177a36;
   --ok-soft: rgba(23, 122, 54, .1);
-  --err: #c2342e;
-  --err-soft: rgba(194, 52, 46, .09);
+  --err: #a52923;
+  --err-soft: rgba(165, 41, 35, .09);
 
   --mark-bg: #1b2430;
   --mark-text: #e8b34b;
@@ -108,6 +106,7 @@ svg { flex-shrink: 0; }
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
+  transition: background-color .25s ease, border-color .25s ease;
 }
 
 .panel-title {
@@ -219,6 +218,7 @@ svg { flex-shrink: 0; }
   transition: background-color .15s, border-color .15s, color .15s;
 }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
+.pill:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pill:hover { border-color: var(--border-strong); color: var(--text-2); }
 .pill.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
 
@@ -381,3 +381,28 @@ kbd {
 }
 .error-state p { font-size: 13.5px; color: var(--text-2); }
 .error-state .hint { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* ---------- toast (连打模式单句结果) ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow);
+  z-index: 50;
+}
+.toast svg { color: var(--ok); }
+.toast.err svg { color: var(--err); }
+.toast-enter-active, .toast-leave-active { transition: opacity .2s ease, transform .2s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(6px); }

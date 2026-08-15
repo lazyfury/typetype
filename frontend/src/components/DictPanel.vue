@@ -6,8 +6,8 @@
       <span class="cur-tag">当前词</span>
     </div>
 
-    <div class="dict-word" :class="{ long: word.length > 11 }">{{ word }}</div>
-    <div class="dict-ipa">{{ ipa ? '/' + ipa + '/' : '\u00A0' }}</div>
+    <div class="dict-word" lang="en" :class="{ long: word.length > 11 }">{{ word }}</div>
+    <div class="dict-ipa" lang="en">{{ ipa ? '/' + ipa + '/' : '\u00A0' }}</div>
 
     <div class="dict-row">
       <button class="icon-btn sm" title="播放单词发音" aria-label="播放单词发音" @click="$emit('speak')">
