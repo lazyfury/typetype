@@ -108,6 +108,7 @@ svg { flex-shrink: 0; }
   box-shadow: var(--shadow);
   transition: background-color .25s ease, border-color .25s ease;
 }
+.panel.pad { padding: 14px 16px 16px; }
 
 .panel-title {
   font-size: 11.5px;

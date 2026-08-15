@@ -43,7 +43,7 @@
       <aside class="col-left">
         <ParagraphList :paragraphs="paragraphs" :current-idx="paraIdx" @select="selectPara" />
 
-        <div class="panel">
+        <div class="panel pad">
           <h3 class="panel-title">实时统计</h3>
           <div class="stat"><span>用时</span><b>{{ timeText }}</b></div>
           <div class="stat"><span>WPM</span><b>{{ wpmText }}</b></div>
@@ -51,7 +51,7 @@
           <div class="stat"><span>完成词</span><b>{{ doneWordsText }}</b></div>
         </div>
 
-        <div class="panel help">
+        <div class="panel help pad">
           <h3 class="panel-title">操作</h3>
           <ul>
             <li>直接敲键盘开始跟打</li>
