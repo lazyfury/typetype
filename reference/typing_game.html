@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 文档跟打练习（测试版）</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --border: #dce3ea;
+    --text: #1f2933;
+    --muted: #6b7a8c;
+    --accent: #478cbf;          /* godot blue */
+    --accent-dark: #2f6f9e;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --err-bg: #fef2f2;
+    --pending: #b9c4cf;
+    --mono: "SF Mono", "Menlo", "Consolas", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #1d3a5f, #2f6f9e);
+    color: #fff; padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    flex-wrap: wrap; position: sticky; top: 0; z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  header h1 { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .badge {
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35);
+    padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  }
+  .toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .toolbar label { display: flex; align-items: center; gap: 5px; cursor: pointer; color: #e8eef4; user-select: none; }
+  .toolbar input[type=checkbox] { accent-color: #7fc0ea; width: 14px; height: 14px; }
+  .seg {
+    background: rgba(255,255,255,.12); border-radius: 8px; padding: 3px; display: flex; gap: 3px;
+  }
+  .seg button {
+    border: none; background: transparent; color: #dbe6ef; font-size: 12.5px;
+    padding: 4px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .seg button.active { background: #fff; color: #1d3a5f; font-weight: 600; }
+  .btn {
+    border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff;
+    padding: 5px 12px; border-radius: 7px; font-size: 12.5px; cursor: pointer;
+  }
+  .btn:hover { background: rgba(255,255,255,.15); }
+  main { display: flex; gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; align-items: flex-start; }
+  aside { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; box-shadow: 0 1px 3px rgba(20,40,60,.05);
+  }
+  .panel h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  /* dict column */
+  #dictCol { width: 280px; flex-shrink: 0; position: sticky; top: 84px; }
+  .dict-panel { position: relative; }
+  .dict-panel .cur-tag { position: absolute; top: 12px; right: 12px; font-size: 11px; color: var(--accent-dark); background: #eaf3fa; border: 1px solid #cde5f5; padding: 1px 8px; border-radius: 999px; }
+  .dict-word { font-size: 30px; font-weight: 700; color: var(--accent-dark); word-break: break-all; }
+  .dict-ipa { font-family: var(--mono); font-size: 15px; color: var(--muted); margin: 4px 0 12px; }
+  .dict-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .dict-pos { background: #eaf3fa; color: var(--accent-dark); border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+  .dict-zh { font-size: 15px; line-height: 1.65; margin-bottom: 14px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .dict-example h4 { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .dict-sent { font-size: 13px; line-height: 1.7; color: #33475b; }
+  .dict-sent b { color: var(--accent-dark); background: #eaf3fa; border-radius: 4px; padding: 0 3px; }
+  .dict-sent .dict-sen { color: var(--muted); font-style: italic; }
+  #paraList { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  #paraList li {
+    padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13.5px; cursor: pointer; transition: all .12s;
+  }
+  #paraList li:hover { border-color: var(--accent); }
+  #paraList li.active { background: #eaf3fa; border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+  .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+  .stat b { font-family: var(--mono); font-size: 13.5px; color: var(--accent-dark); }
+  #stage { flex: 1; min-width: 0; }
+  .progress-wrap { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .progress-bar { flex: 1; height: 8px; background: #e4eaf0; border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #6cb4e0); transition: width .15s; border-radius: 999px; }
+  .progress-wrap .lbl { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  /* sentence card */
+  .s-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .s-meta .pos { font-size: 13.5px; color: var(--muted); }
+  .s-meta .pos b { color: var(--accent-dark); font-size: 15px; }
+  .mini-btn {
+    border: 1px solid var(--border); background: #fbfdfe; color: var(--accent-dark);
+    padding: 4px 10px; border-radius: 7px; font-size: 12px; cursor: pointer;
+  }
+  .mini-btn:hover { border-color: var(--accent); background: #eaf3fa; }
+  .s-zh {
+    background: #f3f8fc; border-left: 3px solid var(--accent); border-radius: 4px 8px 8px 4px;
+    padding: 8px 12px; font-size: 13.5px; color: #33576f; margin-bottom: 16px; line-height: 1.6;
+  }
+  .s-zh.hidden { display: none; }
+  /* target words with ipa */
+  .s-target {
+    display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 18px; line-height: 1.15;
+  }
+  .word {
+    text-align: center; cursor: pointer; border-radius: 6px; padding: 2px 3px;
+    transition: background .1s;
+  }
+  .word:hover { background: #eaf3fa; }
+  .word.current { background: #eaf3fa; outline: 2px solid var(--accent); }
+  .word.dim .w { color: #a9bccd; }
+  .word.err .w { color: var(--err); }
+  .word .w { font-size: 20px; font-weight: 600; letter-spacing: .01em; display: block; }
+  .word .ipa {
+    display: block; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    margin-top: 3px; min-height: 13px;
+  }
+  .word.dim .w { color: #c2ccd6; }
+  /* typing area */
+  .s-input {
+    font-family: var(--mono); font-size: 22px; line-height: 2.1;
+    background: #fff; border: 2px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; min-height: 76px; word-break: break-all; user-select: none;
+  }
+  .s-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71,140,191,.15); }
+  .s-input .ch { white-space: pre; }
+  .s-input .ch.ok { color: var(--ok); }
+  .s-input .ch.err { color: var(--err); background: var(--err-bg); border-radius: 3px; }
+  .s-input .ch.pend { color: #c4cfd9; border-bottom: 1px dotted #dbe3ea; }
+  .s-input .ch.next { background: rgba(71,140,191,.22); color: var(--accent-dark); font-weight: 700; border-radius: 3px; box-shadow: inset 0 -3px 0 var(--accent); }
+  .s-input .cursor {
+    display: inline-block; width: 2px; height: 26px; background: var(--accent-dark);
+    vertical-align: middle; animation: blink 1s steps(1) infinite;
+    margin-left: 1px;
+  }
+  .s-input .cursor.done { background: var(--ok); animation: none; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* word chips */
+  .s-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chip {
+    font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border);
+    background: #f8fafc; color: var(--muted);
+  }
+  .chip.ok { background: #ecfdf3; border-color: #a7e6c0; color: #147a3f; }
+  .chip.err { background: var(--err-bg); border-color: #f3b6b6; color: #b91c1c; }
+  .chip.pend { background: #fff; }
+  .s-status { margin-top: 14px; min-height: 22px; font-size: 14px; }
+  .s-status .ok-line { color: var(--ok); font-weight: 600; }
+  .s-status .err-line { color: var(--err); }
+  .s-status .next-hint { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .bad-words { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .bad-word { font-family: var(--mono); font-size: 12.5px; background: var(--err-bg); border: 1px solid #f3b6b6; color: #b91c1c; border-radius: 6px; padding: 3px 8px; }
+  .bad-word s { color: #b91c1c; opacity: .75; }
+  /* summary panel */
+  #summaryPanel { text-align: center; padding: 8px 0; }
+  #summaryPanel h2 { font-size: 18px; margin-bottom: 18px; color: var(--accent-dark); }
+  .big-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .big-stat {
+    background: #f3f8fc; border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 26px; min-width: 120px;
+  }
+  .big-stat .v { font-size: 28px; font-weight: 700; color: var(--accent-dark); font-family: var(--mono); }
+  .big-stat .k { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .per-sentence { text-align: left; margin-bottom: 18px; }
+  .per-sentence table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .per-sentence th, .per-sentence td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  .per-sentence th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .err-detail { text-align: left; }
+  .err-detail h4 { font-size: 13px; color: var(--muted); margin: 12px 0 8px; }
+  .err-row { font-family: var(--mono); font-size: 13px; padding: 5px 10px; border-bottom: 1px dashed var(--border); display: flex; gap: 14px; align-items: baseline; }
+  .err-row .exp { color: var(--ok); font-weight: 600; }
+  .err-row .got { color: var(--err); }
+  .err-row .arrow { color: var(--muted); }
+  .summary-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+  .primary {
+    background: var(--accent); color: #fff; border: none; padding: 9px 22px;
+    border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600;
+  }
+  .primary:hover { background: var(--accent-dark); }
+  .secondary {
+    background: #fff; color: var(--accent-dark); border: 1px solid var(--accent);
+    padding: 9px 22px; border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 16px; }
+  @media (max-width: 1100px) {
+    #dictCol { display: none; }
+  }
+  @media (max-width: 860px) {
+    main { flex-direction: column; }
+    aside { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎮 Godot 文档跟打练习 <span class="badge">5 段 · 20 句</span></h1>
+  <div class="toolbar">
+    <div class="seg" id="segMode">
+      <button data-mode="sentence" class="active">逐句</button>
+      <button data-mode="continuous">连打</button>
+    </div>
+    <label><input type="checkbox" id="optZh" checked> 语义提示</label>
+    <label><input type="checkbox" id="optIpa" checked> 音标</label>
+    <button class="btn" id="btnReplay">↺ 重打本句</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="panel">
+      <h3>自然段</h3>
+      <ul id="paraList"></ul>
+    </div>
+    <div class="panel">
+      <h3>实时统计</h3>
+      <div class="stat"><span>用时</span><b id="stTime">0.0s</b></div>
+      <div class="stat"><span>WPM</span><b id="stWpm">–</b></div>
+      <div class="stat"><span>字符正确率</span><b id="stAcc">–</b></div>
+      <div class="stat"><span>完成词</span><b id="stWords">0 / 0</b></div>
+    </div>
+    <div class="panel" style="font-size:12.5px;color:var(--muted);line-height:1.7">
+      <b>操作说明</b><br>
+      • 点击上方英文单词可发音<br>
+      • 直接敲键盘开始跟打<br>
+      • 打错不阻塞，继续前进，<br>
+      &nbsp;&nbsp;Backspace 回退重打<br>
+      • 逐句模式：句末按 Enter 继续<br>
+      • 段末自动「整段验证」总结
+    </div>
+  </aside>
+
+  <section id="stage">
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+      <span class="lbl" id="progLbl"></span>
+    </div>
+
+    <div class="panel" id="sentenceCard">
+      <div class="s-meta">
+        <span class="pos">句子 <b id="sIdx">1</b> / <span id="sTotal">–</span></span>
+        <button class="mini-btn" id="btnSpeakSent">🔊 播放整句</button>
+        <button class="mini-btn" id="btnSpeakSlow">🐢 慢速</button>
+      </div>
+      <div class="s-zh" id="sZh"></div>
+      <div class="s-target" id="sTarget"></div>
+      <div class="s-input" id="sInput" tabindex="0"></div>
+      <div class="s-words" id="sWords"></div>
+      <div class="s-status" id="sStatus"></div>
+    </div>
+
+    <div class="panel" id="summaryPanel" hidden>
+      <h2>✅ 整段验证完成</h2>
+      <div class="big-stats">
+        <div class="big-stat"><div class="v" id="sumAcc">–</div><div class="k">字符正确率</div></div>
+        <div class="big-stat"><div class="v" id="sumWordAcc">–</div><div class="k">单词正确率</div></div>
+        <div class="big-stat"><div class="v" id="sumWpm">–</div><div class="k">WPM</div></div>
+        <div class="big-stat"><div class="v" id="sumTime">–</div><div class="k">用时</div></div>
+      </div>
+      <div class="per-sentence">
+        <table>
+          <thead><tr><th>句子</th><th>词数</th><th>正确</th><th>错误</th></tr></thead>
+          <tbody id="sumTable"></tbody>
+        </table>
+      </div>
+      <div class="err-detail" id="sumErrors"></div>
+      <div class="summary-actions">
+        <button class="primary" id="btnAgain">↺ 再练一次本段</button>
+      </div>
+    </div>
+  </section>
+
+  <aside id="dictCol">
+    <div class="panel dict-panel">
+      <span class="cur-tag">当前词</span>
+      <h3>📖 单词词典</h3>
+      <div class="dict-word" id="dictWord">–</div>
+      <div class="dict-ipa" id="dictIpa"></div>
+      <div class="dict-row">
+        <button class="mini-btn" id="btnDictSpeak">🔊 发音</button>
+        <span class="dict-pos" id="dictPos"></span>
+      </div>
+      <div class="dict-zh" id="dictZh"></div>
+      <div class="dict-example">
+        <h4>原文例句</h4>
+        <div class="dict-sent" id="dictSent"></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>数据源：Godot Engine 官方文档首页 (docs.godotengine.org/en/stable/) · 音标与语义由 LLM 生成（美式 IPA），仅供跟打参考</footer>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+
+/* ============ 全局状态 ============ */
+let paraIdx = 0, sentIdx = 0;
+let MODE = "sentence";               // sentence | continuous
+let typed = "";                      // 已输入字符（与 target 逐字符比对）
+let target = "";                     // 当前句 en
+let wordRanges = [];                 // [{start, end, word}] 词在 target 中的区间（不含尾随标点）
+let startTime = null;                // 首个字符输入时刻
+let timerId = null;
+let paraStats = null;                // 整段累计统计
+let sentenceDone = false;
+let paraDone = false;
+
+const $ = id => document.getElementById(id);
+
+/* ============ 数据 ============ */
+function splitWords(en) {
+  const ranges = [];
+  const re = /[\w'-]+/g;
+  let m;
+  while ((m = re.exec(en)) !== null) {
+    ranges.push({ start: m.index, end: m.index + m[0].length, word: m[0] });
+  }
+  return ranges;
+}
+
+/* ============ 渲染 ============ */
+function renderParaList() {
+  const ul = $("paraList");
+  ul.innerHTML = "";
+  PARAGRAPHS.forEach((p, i) => {
+    const li = document.createElement("li");
+    li.textContent = `${i + 1}. ${p.title}（${p.sentences.length} 句）`;
+    li.classList.toggle("active", i === paraIdx);
+    li.onclick = () => { paraIdx = i; resetPara(); };
+    ul.appendChild(li);
+  });
+}
+
+function renderSentence() {
+  const para = PARAGRAPHS[paraIdx];
+  const sent = para.sentences[sentIdx];
+  target = sent.en;
+  wordRanges = splitWords(target);
+  sentenceDone = false;
+
+  $("sIdx").textContent = sentIdx + 1;
+  $("sTotal").textContent = para.sentences.length;
+  $("sZh").textContent = sent.zh;
+  $("sZh").classList.toggle("hidden", !$("optZh").checked);
+
+  // 目标词 + 音标
+  const tg = $("sTarget");
+  tg.innerHTML = "";
+  wordRanges.forEach(r => {
+    const sp = document.createElement("span");
+    sp.className = "word";
+    const wEl = document.createElement("span");
+    wEl.className = "w";
+    wEl.textContent = r.word;
+    const ipaEl = document.createElement("span");
+    ipaEl.className = "ipa";
+    ipaEl.textContent = (sent.ipa && sent.ipa[r.word]) || "";
+    ipaEl.classList.toggle("hidden", !$("optIpa").checked);
+    sp.appendChild(wEl);
+    sp.appendChild(ipaEl);
+    sp.title = "点击发音";
+    sp.onclick = () => speak(r.word, 1);
+    tg.appendChild(sp);
+  });
+
+  // 提示：句中未出现的空格间隔
+  $("sStatus").innerHTML = "";
+  $("sInput").focus();
+  updateAll();
+  // 若句子已输完（重打状态），重新开始
+  if (typed.length >= target.length) resetSentence();
+}
+
+function charStatus(i) {
+  if (i >= typed.length) return "pend";
+  return typed[i] === target[i] ? "ok" : "err";
+}
+
+function wordStatus(r) {
+  if (typed.length <= r.start) return "pending";
+  if (typed.length <= r.end) return "typing";   // 正在输入，尚未跨过词尾
+  let ok = true;
+  for (let i = r.start; i < r.end; i++) if (charStatus(i) !== "ok") { ok = false; break; }
+  return ok ? "ok" : "err";
+}
+
+function renderInput() {
+  const el = $("sInput");
+  el.innerHTML = "";
+  const makeCursor = done => {
+    const cur = document.createElement("span");
+    cur.className = "cursor" + (done ? " done" : "");
+    el.appendChild(cur);
+  };
+  for (let i = 0; i < target.length; i++) {
+    if (!sentenceDone && i === typed.length) makeCursor(false);   // 光标插在当前位置
+    const s = document.createElement("span");
+    const st = charStatus(i);
+    s.className = "ch " + st + (!sentenceDone && i === typed.length ? " next" : "");
+    s.textContent = typed[i] !== undefined ? typed[i] : target[i]; // 未输入部分显示目标字符（浅灰预览）
+    el.appendChild(s);
+  }
+  if (sentenceDone || typed.length >= target.length) makeCursor(true); // 句末：绿色静止光标
+}
+
+function updateTargetHighlight() {
+  const words = document.querySelectorAll("#sTarget .word");
+  wordRanges.forEach((r, i) => {
+    const st = wordStatus(r);
+    const el = words[i];
+    if (!el) return;
+    el.classList.toggle("current", st === "typing");
+    el.classList.toggle("dim", st === "ok");
+    el.classList.toggle("err", st === "err");
+  });
+}
+
+function renderChips() {
+  const el = $("sWords");
+  el.innerHTML = "";
+  wordRanges.forEach(r => {
+    const st = wordStatus(r);
+    const c = document.createElement("span");
+    c.className = "chip " + st;
+    c.textContent = { ok: "✓ " + r.word, err: "✗ " + r.word, pending: "· " + r.word, typing: r.word }[st];
+    el.appendChild(c);
+  });
+}
+
+function renderProgress() {
+  const para = PARAGRAPHS[paraIdx];
+  const totalChars = para.sentences.reduce((a, s) => a + s.en.length, 0);
+  let doneChars = 0;
+  for (let i = 0; i < sentIdx; i++) doneChars += para.sentences[i].en.length;
+  doneChars += Math.min(typed.length, target.length);
+  const pct = totalChars ? Math.round(doneChars / totalChars * 100) : 0;
+  $("progFill").style.width = pct + "%";
+  $("progLbl").textContent = `段落进度 ${pct}% · 句 ${sentIdx + 1}/${para.sentences.length}`;
+}
+
+function renderStats() {
+  if (!startTime) return;
+  const elapsed = (Date.now() - startTime) / 1000;
+  $("stTime").textContent = elapsed.toFixed(1) + "s";
+  const doneWords = wordRanges.filter(r => wordStatus(r) === "ok" || wordStatus(r) === "err").length;
+  const wpm = elapsed > 0 ? Math.round(doneWords / (elapsed / 60)) : 0;
+  $("stWpm").textContent = wpm;
+  let ok = 0, tot = 0;
+  for (let i = 0; i < typed.length; i++) { tot++; if (typed[i] === target[i]) ok++; }
+  const acc = tot ? Math.round(ok / tot * 100) : 100;
+  $("stAcc").textContent = acc + "%";
+}
+
+function currentWordIndex() {
+  for (let i = 0; i < wordRanges.length; i++) {
+    if (typed.length <= wordRanges[i].end) return i;   // 正在输入或即将输入该词
+  }
+  return wordRanges.length - 1;
+}
+
+function renderDict() {
+  const r = wordRanges[currentWordIndex()];
+  const word = r.word;
+  const sent = PARAGRAPHS[paraIdx].sentences[sentIdx];
+  const ipa = (sent.ipa && sent.ipa[word]) || "";
+  const entry = DICT[word.toLowerCase()] || null;
+  $("dictWord").textContent = word;
+  $("dictIpa").textContent = ipa ? "/" + ipa + "/" : "";
+  $("dictPos").textContent = entry ? entry.pos : "";
+  $("dictZh").textContent = entry ? entry.zh : "（暂无释义）";
+  const esc = w => w.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const before = esc(sent.en.slice(0, r.start));
+  const hit = esc(sent.en.slice(r.start, r.end));
+  const after = esc(sent.en.slice(r.end));
+  $("dictSent").innerHTML = `<span class="dict-sen">${before}</span><b>${hit}</b><span class="dict-sen">${after}</span>`;
+}
+
+function updateAll() {
+  renderInput();
+  renderChips();
+  updateTargetHighlight();
+  renderDict();
+  renderProgress();
+  renderStats();
+}
+
+/* ============ 输入 ============ */
+function typeChar(ch) {
+  if (sentenceDone || paraDone) return;
+  if (!startTime) { startTime = Date.now(); timerId = setInterval(renderStats, 500); }
+  typed += ch;
+  // 检查句子是否完成
+  if (typed.length >= target.length) finishSentence();
+  updateAll();
+}
+
+function backspace() {
+  if (sentenceDone || paraDone) return;
+  if (typed.length > 0) typed = typed.slice(0, -1);
+  updateAll();
+}
+
+/* ============ 句子/段落完成 ============ */
+function finishSentence() {
+  sentenceDone = true;
+  if (!paraStats) {
+    paraStats = {
+      charOk: 0, charTot: 0, wordOk: 0, wordTot: 0,
+      perSentence: [], wrongList: [], elapsed: 0,
+    };
+  }
+  const para = PARAGRAPHS[paraIdx];
+  const sent = para.sentences[sentIdx];
+  // 统计本句
+  let ok = 0, tot = 0, wOk = 0, wTot = wordRanges.length;
+  const badWords = [];
+  for (const r of wordRanges) {
+    const st = wordStatus(r);
+    if (st === "ok") wOk++;
+    else if (st === "err") badWords.push({ word: r.word, got: typed.slice(r.start, r.end) });
+  }
+  for (let i = 0; i < typed.length; i++) {
+    tot++;
+    if (typed[i] === target[i]) ok++;
+  }
+  paraStats.charOk += ok; paraStats.charTot += tot;
+  paraStats.wordOk += wOk; paraStats.wordTot += wTot;
+  paraStats.perSentence.push({ n: sentIdx + 1, words: wTot, ok: wOk, err: wTot - wOk });
+  paraStats.wrongList.push({ sent: sentIdx + 1, en: sent.en, bad: badWords });
+
+  // 状态区
+  const st = $("sStatus");
+  const isLast = sentIdx === para.sentences.length - 1;
+  let html;
+  if (wTot - wOk === 0) {
+    html = `<div class="ok-line">🎉 本句全部正确（${wOk}/${wTot} 词）</div>`;
+  } else {
+    html = `<div class="err-line">⚠️ 正确 ${wOk}/${wTot} 词</div>`;
+    if (badWords.length) {
+      html += `<div class="bad-words">` + badWords.map(b =>
+        `<span class="bad-word">${b.word} → <s>${b.got}</s></span>`).join("") + `</div>`;
+    }
+  }
+  html += isLast
+    ? `<div class="next-hint">本段完成！${MODE === "sentence" ? "按 Enter 查看「整段验证」总结" : "正在生成整段总结…"}</div>`
+    : `<div class="next-hint">${MODE === "sentence" ? "按 Enter 或点击下方按钮继续下一句" : "即将自动进入下一句…"}</div>`;
+  st.innerHTML = html;
+
+  if (isLast) {
+    paraDone = true;
+    if (MODE === "sentence") {
+      // 等待 Enter → showSummary
+      waitEnter = "summary";
+    } else {
+      setTimeout(showSummary, 800);
+    }
+  } else {
+    if (MODE === "sentence") {
+      waitEnter = "next";
+    } else {
+      nextSentence();   // 连打模式：同步无缝切换，不丢字符
+    }
+  }
+}
+
+let waitEnter = null; // null | "next" | "summary"
+
+function nextSentence() {
+  if (paraDone) return;
+  sentIdx++;
+  typed = "";
+  renderSentence();
+}
+
+function resetSentence() {
+  typed = "";
+  paraDone = false;
+  waitEnter = null;
+  $("summaryPanel").hidden = true;
+  $("sentenceCard").style.display = "";
+  // 保留段内已累计？"重打本句"仅重置当前句的输入
+  typed = "";
+  renderSentence();
+}
+
+function resetPara() {
+  sentIdx = 0;
+  typed = "";
+  paraStats = null;
+  paraDone = false;
+  waitEnter = null;
+  startTime = null;
+  if (timerId) clearInterval(timerId);
+  timerId = null;
+  $("summaryPanel").hidden = true;
+  $("sentenceCard").style.display = "";
+  renderParaList();
+  renderSentence();
+}
+
+function showSummary() {
+  if (!paraStats) return;
+  paraDone = true;
+  $("sentenceCard").style.display = "none";
+  $("summaryPanel").hidden = false;
+  const elapsed = (Date.now() - startTime) / 1000;
+  paraStats.elapsed = elapsed;
+  const charAcc = paraStats.charTot ? Math.round(paraStats.charOk / paraStats.charTot * 100) : 100;
+  const wordAcc = paraStats.wordTot ? Math.round(paraStats.wordOk / paraStats.wordTot * 100) : 100;
+  const wpm = elapsed > 0 ? Math.round(paraStats.wordTot / (elapsed / 60)) : 0;
+  $("sumAcc").textContent = charAcc + "%";
+  $("sumWordAcc").textContent = wordAcc + "%";
+  $("sumWpm").textContent = wpm;
+  $("sumTime").textContent = elapsed.toFixed(1) + "s";
+
+  // 逐句表
+  const tb = $("sumTable");
+  tb.innerHTML = "";
+  paraStats.perSentence.forEach(row => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>句 ${row.n}</td><td>${row.words}</td><td style="color:var(--ok)">${row.ok}</td><td style="color:var(--err)">${row.err}</td>`;
+    tb.appendChild(tr);
+  });
+
+  // 错词明细
+  const ed = $("sumErrors");
+  ed.innerHTML = "";
+  const allBad = paraStats.wrongList.filter(p => p.bad.length);
+  if (allBad.length) {
+    ed.innerHTML = `<h4>错词回顾（期望 → 你的输入）</h4>`;
+    allBad.forEach(p => {
+      p.bad.forEach(b => {
+        const row = document.createElement("div");
+        row.className = "err-row";
+        row.innerHTML = `<span class="lbl" style="color:var(--muted)">句${p.sent}</span><span class="exp">${b.word}</span><span class="arrow">→</span><span class="got">${b.got || "(空白)"}</span>`;
+        ed.appendChild(row);
+      });
+    });
+  } else {
+    ed.innerHTML = `<div style="color:var(--ok);font-weight:600">🏆 整段零错误，太棒了！</div>`;
+  }
+}
+
+/* ============ 发音 ============ */
+function speak(text, rate = 1) {
+  if (!("speechSynthesis" in window)) { alert("当前浏览器不支持语音合成"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  u.rate = rate;
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(v => /en[-_]US/i.test(v.lang) && /(Samantha|Alex|Google US English|Microsoft Aria|Microsoft Jenny|Zira|Karen)/i.test(v.name))
+         || voices.find(v => /^en/i.test(v.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+/* ============ 事件 ============ */
+window.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Enter") {
+    e.preventDefault();
+    if (waitEnter === "next") { waitEnter = null; nextSentence(); }
+    else if (waitEnter === "summary") { waitEnter = null; showSummary(); }
+    return;
+  }
+  if (e.key === "Backspace") { e.preventDefault(); backspace(); return; }
+  // 只接受可见 ASCII 字符（空格 + 可打印），忽略 IME 组合
+  if (e.isComposing) return;
+  if (e.key.length === 1 && /^[\x20-\x7E]$/.test(e.key)) {
+    e.preventDefault();
+    typeChar(e.key);
+  }
+});
+
+$("segMode").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  MODE = btn.dataset.mode;
+  document.querySelectorAll("#segMode button").forEach(b => b.classList.toggle("active", b === btn));
+  resetSentence();
+  const hint = MODE === "continuous"
+    ? "⚙️ 连打模式：句末自动进入下一句，可连续跟打"
+    : "⚙️ 逐句模式：句末按 Enter 继续";
+  $("sStatus").innerHTML = `<div class="next-hint">${hint}</div>`;
+});
+
+$("optZh").addEventListener("change", e => $("sZh").classList.toggle("hidden", !e.target.checked));
+$("optIpa").addEventListener("change", () => renderSentence());
+$("btnReplay").addEventListener("click", resetSentence);
+$("btnAgain").addEventListener("click", resetPara);
+$("btnSpeakSent").addEventListener("click", () => {
+  const sent = PARAGRAPHS[paraIdx].sentences[sentIdx];
+  speak(sent.en, 1);
+});
+$("btnDictSpeak").addEventListener("click", () => {
+  const r = wordRanges[currentWordIndex()];
+  if (r) speak(r.word, 1);
+});
+$("btnSpeakSlow").addEventListener("click", () => {
+  const sent = PARAGRAPHS[paraIdx].sentences[sentIdx];
+  speak(sent.en, 0.7);
+});
+$("sInput").addEventListener("click", () => $("sInput").focus());
+
+// 预热语音
+if ("speechSynthesis" in window) {
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
+/* ============ 启动 ============ */
+renderParaList();
+renderSentence();
+</script>
+</body>
+</html>
